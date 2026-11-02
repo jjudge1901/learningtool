@@ -1,0 +1,388 @@
+/**
+ * Source Acquisition, Tier 1-4 Trust Classification, Direct File/PDF Ingestion
+ * & §15B Voice Transcript Normalization Pipeline (src/engine/source-pipeline.ts — Slice 1B)
+ * Covers Spec §15B, §18-21, §25, §26.1, and Pass 5 Rank 1 & Rank 3:
+ * - First-class direct file/PDF/markdown upload (`ingestDirectUpload`) with SHA-256
+ *   content-hash deduplication and automatic `#anchor` section chunking (fixing paywalled
+ *   Crestron/Q-SYS/PMP domain starvation).
+ * - Enforces Tier 1-4 approval policy: Tier 1/2 `auto_accepted`, Tier 3 `pending_learner`
+ *   until explicitly approved via `reviewCandidateSource`, Tier 4 `approved` learner context.
+ * - Hard-blocks `google.com/search` redirect URLs (`0.37-0.38` fix).
+ * - Normalizes Web Speech API transcripts (`normalizeVoiceTranscript`) for §15B modality equivalence.
+ */
+
+import crypto from "node:crypto";
+import type { LearningStore } from "../db/store.ts";
+
+export interface DirectUploadInput {
+  userId: string;
+  goalId: string;
+  sourceSetId: string;
+  sourceId?: string;
+  title: string;
+  publisher: string;
+  canonicalUrl?: string;
+  trustTier: 1 | 2 | 3 | 4;
+  contextRole?: "official_primary" | "industry_practice" | "secondary" | "learner_context";
+  conflictNote?: string;
+  rawText: string;
+  nowIso: string;
+}
+
+export interface IngestedSourceSummary {
+  sourceId: string;
+  title: string;
+  publisher: string;
+  trustTier: 1 | 2 | 3 | 4;
+  approvalStatus: "auto_accepted" | "pending_learner" | "approved" | "rejected";
+  contentHash: string;
+  deduplicatedExisting: boolean;
+  addedToActiveSourceSet: boolean;
+  chunks: Array<{
+    chunkId: string;
+    sectionHeading: string;
+    anchorSlug: string;
+    directUrlWithAnchor: string;
+  }>;
+}
+
+export function slugifyAnchor(heading: string): string {
+  return (
+    heading
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "section-1"
+  );
+}
+
+/**
+ * Splits uploaded Markdown/PDF text into section chunks with deterministic `#anchor` slugs.
+ */
+export function chunkDocumentByHeadings(rawText: string, defaultTitle: string): Array<{
+  sectionHeading: string;
+  anchorSlug: string;
+  contentMarkdown: string;
+}> {
+  const lines = rawText.split(/\r?\n/);
+  const chunks: Array<{
+    sectionHeading: string;
+    anchorSlug: string;
+    contentMarkdown: string;
+  }> = [];
+
+  let currentHeading = defaultTitle;
+  let currentLines: string[] = [];
+
+  function flushChunk() {
+    const body = currentLines.join("\n").trim();
+    if (body.length > 0) {
+      chunks.push({
+        sectionHeading: currentHeading,
+        anchorSlug: slugifyAnchor(currentHeading),
+        contentMarkdown: body,
+      });
+    }
+    currentLines = [];
+  }
+
+  for (const line of lines) {
+    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+    if (headingMatch) {
+      flushChunk();
+      currentHeading = headingMatch[2].trim();
+    } else {
+      currentLines.push(line);
+    }
+  }
+  flushChunk();
+
+  if (chunks.length === 0 && rawText.trim().length > 0) {
+    chunks.push({
+      sectionHeading: defaultTitle,
+      anchorSlug: slugifyAnchor(defaultTitle),
+      contentMarkdown: rawText.trim(),
+    });
+  }
+
+  return chunks;
+}
+
+/**
+ * §15B Voice Transcript Disfluency Normalizer:
+ * Strips spoken hesitation fillers (`um`, `uh`, `er`, `you know`) and normalizes
+ * spoken CLI tokens so `voice_transcript` turns are evaluated identically to typed turns.
+ */
+export function normalizeVoiceTranscript(rawTranscript: string): string {
+  return rawTranscript
+    .replace(/\b(um+|uh+|er+|ah+)\b[,\s]*/gi, " ")
+    .replace(/\bgit\s+dash\s+([a-z])\b/gi, "git -$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+export class SourceAcquisitionPipeline {
+  private readonly store: LearningStore;
+
+  constructor(store: LearningStore) {
+    this.store = store;
+  }
+
+  /**
+   * Ingests a direct PDF/Markdown/text upload or discovered source (§18-21, Pass 5 Rank 3).
+   * - Rejects `google.com/search` redirect URLs (`0.37-0.38` fix).
+   * - Deduplicates by SHA-256 `content_hash`.
+   * - Auto-accepts Tiers 1 & 2; marks Tier 3 `pending_learner` until approved; marks Tier 4 `approved`.
+   */
+  public ingestDirectUpload(input: DirectUploadInput): IngestedSourceSummary {
+    const canonicalUrl =
+      input.canonicalUrl?.trim() ||
+      `https://local-vault.learningtool.internal/uploads/${slugifyAnchor(input.title)}`;
+
+    if (canonicalUrl.includes("google.com/search")) {
+      throw new Error(
+        "Google Search redirect URLs are prohibited in source citations (Phase 0 0.37-0.38 fix). Provide a direct canonical URL."
+      );
+    }
+
+    const contentHash = crypto
+      .createHash("sha256")
+      .update(input.rawText, "utf8")
+      .digest("hex")
+      .slice(0, 24);
+
+    return this.store.transaction(() => {
+      // Check for duplicate content_hash for this user
+      const existing = this.store.db
+        .prepare(
+          `SELECT id, title, publisher, trust_tier, approval_status
+             FROM sources
+            WHERE user_id = ? AND content_hash = ?`
+        )
+        .get(input.userId, contentHash) as
+        | {
+            id: string;
+            title: string;
+            publisher: string;
+            trust_tier: 1 | 2 | 3 | 4;
+            approval_status: "auto_accepted" | "pending_learner" | "approved" | "rejected";
+          }
+        | undefined;
+
+      const approvalStatus: "auto_accepted" | "pending_learner" | "approved" =
+        input.trustTier === 1 || input.trustTier === 2
+          ? "auto_accepted"
+          : input.trustTier === 3
+            ? "pending_learner"
+            : "approved";
+
+      const sourceId = existing?.id ?? input.sourceId ?? `SRC-UP-${contentHash.slice(0, 8).toUpperCase()}`;
+
+      if (!existing) {
+        this.store.db
+          .prepare(
+            `INSERT INTO sources
+              (id, user_id, canonical_url, title, publisher, trust_tier, approval_status, content_hash, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            sourceId,
+            input.userId,
+            canonicalUrl,
+            input.title,
+            input.publisher,
+            input.trustTier,
+            approvalStatus,
+            contentHash,
+            input.nowIso
+          );
+
+        const parsedChunks = chunkDocumentByHeadings(input.rawText, input.title);
+        const insertChunk = this.store.db.prepare(
+          `INSERT INTO source_chunks (id, source_id, section_heading, anchor_slug, content_markdown)
+           VALUES (?, ?, ?, ?, ?)`
+        );
+        parsedChunks.forEach((ch, idx) => {
+          insertChunk.run(
+            `CHK-${sourceId}-${idx + 1}`,
+            sourceId,
+            ch.sectionHeading,
+            ch.anchorSlug,
+            ch.contentMarkdown
+          );
+        });
+      }
+
+      // Only add to active Source Set immediately if `auto_accepted` (Tier 1/2) or `approved` (Tier 4 upload).
+      // Tier 3 (`pending_learner`) waits for learner confirmation via `reviewCandidateSource` (§19, A2).
+      const effectiveApproval = existing?.approval_status ?? approvalStatus;
+      const addedToActiveSourceSet =
+        effectiveApproval === "auto_accepted" || effectiveApproval === "approved";
+
+      if (addedToActiveSourceSet) {
+        const defaultRole =
+          input.contextRole ??
+          (input.trustTier <= 2
+            ? "official_primary"
+            : input.trustTier === 3
+              ? "industry_practice"
+              : "learner_context");
+
+        this.store.db
+          .prepare(
+            `INSERT OR REPLACE INTO source_set_members
+              (source_set_id, source_id, context_role, conflict_note)
+             VALUES (?, ?, ?, ?)`
+          )
+          .run(
+            input.sourceSetId,
+            sourceId,
+            defaultRole,
+            input.conflictNote ?? ""
+          );
+      }
+
+      const chunkRows = this.store.db
+        .prepare(
+          `SELECT id AS chunkId, section_heading AS sectionHeading, anchor_slug AS anchorSlug
+             FROM source_chunks
+            WHERE source_id = ?
+            ORDER BY id ASC`
+        )
+        .all(sourceId) as Array<{
+        chunkId: string;
+        sectionHeading: string;
+        anchorSlug: string;
+      }>;
+
+      return {
+        sourceId,
+        title: existing?.title ?? input.title,
+        publisher: existing?.publisher ?? input.publisher,
+        trustTier: existing?.trust_tier ?? input.trustTier,
+        approvalStatus: effectiveApproval,
+        contentHash,
+        deduplicatedExisting: Boolean(existing),
+        addedToActiveSourceSet,
+        chunks: chunkRows.map((c) => ({
+          ...c,
+          directUrlWithAnchor: `${canonicalUrl}#${c.anchorSlug}`,
+        })),
+      };
+    });
+  }
+
+  /**
+   * Approves or rejects a `pending_learner` Tier 3 source (§19, `A2`).
+   * Approving adds it to the active `Source Set`; rejecting excludes it from grounding.
+   */
+  public reviewCandidateSource(params: {
+    sourceId: string;
+    sourceSetId: string;
+    decision: "approved" | "rejected";
+    conflictNote?: string;
+  }): {
+    sourceId: string;
+    approvalStatus: "approved" | "rejected";
+    addedToActiveSourceSet: boolean;
+  } {
+    return this.store.transaction(() => {
+      this.store.db
+        .prepare(`UPDATE sources SET approval_status = ? WHERE id = ?`)
+        .run(params.decision, params.sourceId);
+
+      if (params.decision === "approved") {
+        this.store.db
+          .prepare(
+            `INSERT OR REPLACE INTO source_set_members
+              (source_set_id, source_id, context_role, conflict_note)
+             VALUES (?, ?, 'industry_practice', ?)`
+          )
+          .run(params.sourceSetId, params.sourceId, params.conflictNote ?? "");
+      } else {
+        this.store.db
+          .prepare(
+            `DELETE FROM source_set_members WHERE source_set_id = ? AND source_id = ?`
+          )
+          .run(params.sourceSetId, params.sourceId);
+      }
+
+      return {
+        sourceId: params.sourceId,
+        approvalStatus: params.decision,
+        addedToActiveSourceSet: params.decision === "approved",
+      };
+    });
+  }
+
+  /**
+   * Discovers domain-matched primary sources (Tier 1/2 auto-accepted + Tier 3 candidate)
+   * with canonical `#anchor` links (`§18-21`, `A1`, `A2`, `A4`).
+   */
+  public discoverPrimarySourcesForDomain(params: {
+    userId: string;
+    goalId: string;
+    sourceSetId: string;
+    domainQuery: string;
+    nowIso: string;
+  }): IngestedSourceSummary[] {
+    const q = params.domainQuery.toLowerCase();
+
+    const catalog: Array<Omit<DirectUploadInput, "userId" | "goalId" | "sourceSetId" | "nowIso">> =
+      q.includes("python") || q.includes("cli") || q.includes("argparse")
+        ? [
+            {
+              sourceId: "SRC-T1-PY-DOCS-VENV",
+              title: "Python 3.12 Official Documentation — venv & argparse",
+              publisher: "Python Software Foundation",
+              canonicalUrl: "https://docs.python.org/3/library/venv.html",
+              trustTier: 1,
+              rawText:
+                "# Creating Virtual Environments\nThe `venv` module supports creating lightweight virtual environments with their own isolated site-packages directories.\n\n## Parsing CLI Flags with argparse\nUse `argparse.ArgumentParser()` to define positional and optional flags and exit with non-zero status codes on invalid input.",
+            },
+            {
+              sourceId: "SRC-T3-PY-PACKAGING-BLOG",
+              title: "Modern Python CLI Packaging Trade-Offs",
+              publisher: "Real Python Engineering Blog",
+              canonicalUrl: "https://realpython.com/command-line-interfaces-python-argparse/",
+              trustTier: 3,
+              conflictNote:
+                "§21 Note: Official Python docs recommend standard-library `venv` + `argparse` for zero-dependency portability, whereas third-party tutorials often prefer `uv` + `typer`.",
+              rawText:
+                "# CLI Frameworks vs Standard Library\nWhile `argparse` is built into Python's standard library, third-party wrappers like `click` or `typer` trade zero-dependency portability for decorator ergonomics.",
+            },
+          ]
+        : q.includes("dsp") || q.includes("q-sys") || q.includes("crestron") || q.includes("cts")
+          ? [
+              {
+                sourceId: "SRC-T1-QSYS-AEC-MANUAL",
+                title: "Q-SYS Designer Help — Acoustic Echo Cancellation (AEC) & Gain Structure",
+                publisher: "QSC / Q-SYS Official Documentation",
+                canonicalUrl: "https://q-syshelp.qsc.com/Content/Schematic_Library/acoustic_echo_canceler.htm",
+                trustTier: 1,
+                rawText:
+                  "# AEC Reference Routing\nFeed all far-end conferencing audio and local program playback into the AEC Reference pin. Never route local voice-lift microphones into their own AEC Reference.\n\n## Input Preamp Gain Structure\nSet analog mic preamp sensitivity for nominal peaks at -18 dBFS before applying digital processing.",
+              },
+            ]
+          : [
+              {
+                sourceId: "SRC-T1-PMI-PMBOK-CPM",
+                title: "PMI Schedule Management — Critical Path & WBS Decomposition",
+                publisher: "Project Management Institute (PMI)",
+                canonicalUrl: "https://www.pmi.org/learning/library/critical-path-method-schedule-management",
+                trustTier: 1,
+                rawText:
+                  "# WBS 100% Rule\nThe Work Breakdown Structure (WBS) captures 100% of deliverable scope in work packages.\n\n## Critical Path & Total Float\nThe critical path is the longest network path with zero total float; delaying any activity on the critical path delays the project finish date.",
+              },
+            ];
+
+    return catalog.map((item) =>
+      this.ingestDirectUpload({
+        ...item,
+        userId: params.userId,
+        goalId: params.goalId,
+        sourceSetId: params.sourceSetId,
+        nowIso: params.nowIso,
+      })
+    );
+  }
+}

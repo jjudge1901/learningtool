@@ -121,6 +121,74 @@ export async function dispatchWorkspaceAction(
       });
       return { status: 200, payload: result };
     }
+    case "create-goal": {
+      const result = service.createGoalViaInterview({
+        goalId: typeof body.goalId === "string" ? body.goalId : undefined,
+        templateId: body.templateId as
+          | "TEMPLATE-PYTHON-CLI"
+          | "TEMPLATE-AV-DSP-QSYS"
+          | "TEMPLATE-PMI-PMP"
+          | undefined,
+        title: typeof body.title === "string" ? body.title : undefined,
+        outcomeStatement:
+          typeof body.outcomeStatement === "string" ? body.outcomeStatement : undefined,
+        domainBackgroundNotesUpdate:
+          typeof body.domainBackgroundNotesUpdate === "string"
+            ? body.domainBackgroundNotesUpdate
+            : undefined,
+        plannedSessionMinutes:
+          body.plannedSessionMinutes !== undefined
+            ? Number(body.plannedSessionMinutes)
+            : undefined,
+        recommendedWeeklySessions:
+          body.recommendedWeeklySessions !== undefined
+            ? Number(body.recommendedWeeklySessions)
+            : undefined,
+        customConcepts: Array.isArray(body.customConcepts) ? body.customConcepts : undefined,
+        customConceptEdges: Array.isArray(body.customConceptEdges)
+          ? body.customConceptEdges
+          : undefined,
+        customCapabilities: Array.isArray(body.customCapabilities)
+          ? body.customCapabilities
+          : undefined,
+        customCapabilityEdges: Array.isArray(body.customCapabilityEdges)
+          ? body.customCapabilityEdges
+          : undefined,
+        nowIso: typeof body.nowIso === "string" ? body.nowIso : undefined,
+      });
+      return { status: 200, payload: result };
+    }
+    case "upload-source": {
+      const result = service.uploadWorkspaceSource({
+        goalId: typeof body.goalId === "string" ? body.goalId : undefined,
+        sourceId: typeof body.sourceId === "string" ? body.sourceId : undefined,
+        title: String(body.title ?? "Uploaded Reference Document"),
+        publisher: String(body.publisher ?? "Learner Direct Upload"),
+        canonicalUrl: typeof body.canonicalUrl === "string" ? body.canonicalUrl : undefined,
+        trustTier: (Number(body.trustTier ?? 4) as 1 | 2 | 3 | 4),
+        conflictNote: typeof body.conflictNote === "string" ? body.conflictNote : undefined,
+        rawText: String(body.rawText ?? ""),
+        nowIso: typeof body.nowIso === "string" ? body.nowIso : undefined,
+      });
+      return { status: 200, payload: result };
+    }
+    case "discover-sources": {
+      const result = service.discoverWorkspaceSources({
+        goalId: typeof body.goalId === "string" ? body.goalId : undefined,
+        domainQuery: String(body.domainQuery ?? "python"),
+        nowIso: typeof body.nowIso === "string" ? body.nowIso : undefined,
+      });
+      return { status: 200, payload: result };
+    }
+    case "review-source": {
+      const result = service.reviewWorkspaceSource({
+        goalId: typeof body.goalId === "string" ? body.goalId : undefined,
+        sourceId: String(body.sourceId ?? ""),
+        decision: body.decision === "rejected" ? "rejected" : "approved",
+        conflictNote: typeof body.conflictNote === "string" ? body.conflictNote : undefined,
+      });
+      return { status: 200, payload: result };
+    }
     default:
       return {
         status: 404,

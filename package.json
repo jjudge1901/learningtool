@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Adaptive, evidence-grounded learning platform (v2.3 spec — Slice 1A Core Engine & 3-Pane Workspace UI)",
+  "description": "Adaptive, evidence-grounded learning platform (v2.3 spec — Slice 1A Core Engine, 3-Pane Workspace UI & Slice 1B Dynamic Ingestion/Voice)",
   "scripts": {
     "start": "node src/server/app-server.ts",
-    "test": "node --test tests/phase0-regression.test.ts tests/slice1a2-workspace-ui.test.ts"
+    "test": "node --test tests/phase0-regression.test.ts tests/slice1a2-workspace-ui.test.ts tests/slice1b-ingestion-and-voice.test.ts"
   }
 }

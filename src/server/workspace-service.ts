@@ -9,10 +9,15 @@ import { seedGitLearningEnvironment, type SeededEnvironment } from "../db/seed-g
 import { LearningStore, type AssistanceLevel, type CompetencyLevel } from "../db/store.ts";
 import { CompetencyEngine, type CompetencyStateRecord } from "../engine/competency.ts";
 import {
+  GoalOrchestrator,
+  type GoalInterviewInput,
+} from "../engine/goal-orchestrator.ts";
+import {
   SocraticTutorEngine,
   type IntegrationChallengePrompt,
   type InteractiveDiagramArtifact,
 } from "../engine/socratic-tutor.ts";
+import { SourceAcquisitionPipeline } from "../engine/source-pipeline.ts";
 import {
   SyllabusRouter,
   type SessionResumeBriefing,
@@ -160,6 +165,14 @@ export interface WorkspaceViewModel {
     reason: string;
     createdAt: string;
   }>;
+  pendingCandidateSources: Array<{
+    id: string;
+    title: string;
+    publisher: string;
+    trustTier: number;
+    canonicalUrl: string;
+    approvalStatus: string;
+  }>;
 }
 
 export class WorkspaceService {
@@ -169,6 +182,8 @@ export class WorkspaceService {
   public competency: CompetencyEngine;
   public router: SyllabusRouter;
   public tutor: SocraticTutorEngine;
+  public goalOrchestrator: GoalOrchestrator;
+  public sourcePipeline: SourceAcquisitionPipeline;
   private counter = 1;
 
   constructor(dbPath = ":memory:", llm?: LLMProvider) {
@@ -183,6 +198,8 @@ export class WorkspaceService {
       this.competency,
       this.router
     );
+    this.goalOrchestrator = new GoalOrchestrator(this.store, this.competency);
+    this.sourcePipeline = new SourceAcquisitionPipeline(this.store);
   }
 
   private nextId(prefix: string): string {
@@ -398,6 +415,11 @@ export class WorkspaceService {
       activeGoal.id
     );
 
+    const goalSourceSet = this.store.db
+      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
+      .get(activeGoal.id) as { id: string } | undefined;
+    const activeSourceSetId = goalSourceSet?.id ?? this.seeded.sourceSetId;
+
     const chunkRows = this.store.db
       .prepare(
         `SELECT sc.id AS chunkId,
@@ -414,9 +436,10 @@ export class WorkspaceService {
            FROM source_chunks sc
            JOIN sources s ON s.id = sc.source_id
            LEFT JOIN source_set_members ssm ON ssm.source_id = s.id AND ssm.source_set_id = ?
+          WHERE s.approval_status IN ('auto_accepted', 'approved')
           ORDER BY s.trust_tier ASC, sc.id ASC`
       )
-      .all(this.seeded.sourceSetId) as Array<Omit<SourceChunkView, "directUrlWithAnchor">>;
+      .all(activeSourceSetId) as Array<Omit<SourceChunkView, "directUrlWithAnchor">>;
 
     const sourceChunks: SourceChunkView[] = chunkRows.map((ch) => ({
       ...ch,
@@ -536,11 +559,21 @@ export class WorkspaceService {
       )
       .all(this.seeded.userId, activeGoal.id) as WorkspaceViewModel["snapshots"];
 
+    const pendingCandidateSources = this.store.db
+      .prepare(
+        `SELECT id, title, publisher, trust_tier AS trustTier,
+                canonical_url AS canonicalUrl, approval_status AS approvalStatus
+           FROM sources
+          WHERE user_id = ? AND approval_status = 'pending_learner'
+          ORDER BY created_at DESC`
+      )
+      .all(this.seeded.userId) as WorkspaceViewModel["pendingCandidateSources"];
+
     return {
       user: userRow,
       goals,
       activeGoal,
-      sourceSetId: this.seeded.sourceSetId,
+      sourceSetId: activeSourceSetId,
       syllabusRoute,
       routeRevisions,
       concepts,
@@ -552,6 +585,7 @@ export class WorkspaceService {
       recentActivities,
       recentObservations,
       snapshots,
+      pendingCandidateSources,
     };
   }
 
@@ -908,6 +942,133 @@ export class WorkspaceService {
       nowIso,
     });
     return {
+      workspace: this.getWorkspaceState(goalId),
+    };
+  }
+
+  public createGoalViaInterview(params: {
+    goalId?: string;
+    templateId?: "TEMPLATE-PYTHON-CLI" | "TEMPLATE-AV-DSP-QSYS" | "TEMPLATE-PMI-PMP";
+    title?: string;
+    outcomeStatement?: string;
+    domainBackgroundNotesUpdate?: string;
+    plannedSessionMinutes?: number;
+    recommendedWeeklySessions?: number;
+    customConcepts?: GoalInterviewInput["customConcepts"];
+    customConceptEdges?: GoalInterviewInput["customConceptEdges"];
+    customCapabilities?: GoalInterviewInput["customCapabilities"];
+    customCapabilityEdges?: GoalInterviewInput["customCapabilityEdges"];
+    nowIso?: string;
+  }) {
+    const goalId = params.goalId ?? this.nextId("GOAL-CUSTOM");
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const creationResult = this.goalOrchestrator.conductGoalCreationInterview({
+      userId: this.seeded.userId,
+      goalId,
+      templateId: params.templateId,
+      title: params.title,
+      outcomeStatement: params.outcomeStatement,
+      domainBackgroundNotesUpdate: params.domainBackgroundNotesUpdate,
+      plannedSessionMinutes: params.plannedSessionMinutes,
+      recommendedWeeklySessions: params.recommendedWeeklySessions,
+      customConcepts: params.customConcepts,
+      customConceptEdges: params.customConceptEdges,
+      customCapabilities: params.customCapabilities,
+      customCapabilityEdges: params.customCapabilityEdges,
+      nowIso,
+    });
+
+    return {
+      creationResult,
+      workspace: this.getWorkspaceState(creationResult.goalId),
+    };
+  }
+
+  public uploadWorkspaceSource(params: {
+    goalId?: string;
+    sourceId?: string;
+    title: string;
+    publisher: string;
+    canonicalUrl?: string;
+    trustTier?: 1 | 2 | 3 | 4;
+    conflictNote?: string;
+    rawText: string;
+    nowIso?: string;
+  }) {
+    const goalId = this.resolveGoalId(params.goalId);
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const goalSet = this.store.db
+      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
+      .get(goalId) as { id: string } | undefined;
+    const sourceSetId = goalSet?.id ?? this.seeded.sourceSetId;
+
+    const ingestedSource = this.sourcePipeline.ingestDirectUpload({
+      userId: this.seeded.userId,
+      goalId,
+      sourceSetId,
+      sourceId: params.sourceId,
+      title: params.title,
+      publisher: params.publisher,
+      canonicalUrl: params.canonicalUrl,
+      trustTier: params.trustTier ?? 4,
+      conflictNote: params.conflictNote,
+      rawText: params.rawText,
+      nowIso,
+    });
+
+    return {
+      ingestedSource,
+      workspace: this.getWorkspaceState(goalId),
+    };
+  }
+
+  public discoverWorkspaceSources(params: {
+    goalId?: string;
+    domainQuery: string;
+    nowIso?: string;
+  }) {
+    const goalId = this.resolveGoalId(params.goalId);
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const goalSet = this.store.db
+      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
+      .get(goalId) as { id: string } | undefined;
+    const sourceSetId = goalSet?.id ?? this.seeded.sourceSetId;
+
+    const discoveredSources = this.sourcePipeline.discoverPrimarySourcesForDomain({
+      userId: this.seeded.userId,
+      goalId,
+      sourceSetId,
+      domainQuery: params.domainQuery,
+      nowIso,
+    });
+
+    return {
+      discoveredSources,
+      workspace: this.getWorkspaceState(goalId),
+    };
+  }
+
+  public reviewWorkspaceSource(params: {
+    goalId?: string;
+    sourceId: string;
+    decision: "approved" | "rejected";
+    conflictNote?: string;
+  }) {
+    const goalId = this.resolveGoalId(params.goalId);
+    const goalSet = this.store.db
+      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
+      .get(goalId) as { id: string } | undefined;
+    const sourceSetId = goalSet?.id ?? this.seeded.sourceSetId;
+
+    const reviewResult = this.sourcePipeline.reviewCandidateSource({
+      sourceId: params.sourceId,
+      sourceSetId,
+      decision: params.decision,
+      conflictNote: params.conflictNote,
+    });
+
+    return {
+      reviewResult,
       workspace: this.getWorkspaceState(goalId),
     };
   }

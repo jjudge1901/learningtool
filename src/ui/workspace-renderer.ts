@@ -723,6 +723,20 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
                 .join("")
         }
       </ul>
+
+      <h3>Dynamic Goal Creation Interview (§4 / §33 Templates — Slice 1B)</h3>
+      <form id="goal-interview-form" class="composer-box" data-testid="goal-interview-form">
+        <select id="interview-template-id" data-testid="interview-template-id" style="width:100%; margin-bottom:0.4rem;">
+          <option value="TEMPLATE-PYTHON-CLI">§33 UAT Template: Python CLI &amp; Automation Scripting</option>
+          <option value="TEMPLATE-AV-DSP-QSYS">§33 UAT Template: AVIXA CTS-D &amp; Q-SYS / Crestron Audio-DSP</option>
+          <option value="TEMPLATE-PMI-PMP">§33 UAT Template: PMI PMP Project Governance &amp; Critical Path</option>
+        </select>
+        <input type="text" id="interview-goal-id" data-testid="interview-goal-id"
+          style="width:100%; margin-bottom:0.4rem;" value="GOAL-PYTHON-CLI-01" />
+        <button type="submit" id="btn-provision-goal" class="btn-primary btn-small" data-testid="btn-provision-goal">
+          Provision Goal, Validate DAG &amp; Reuse Shared Concepts
+        </button>
+      </form>
     </section>
 
     <!-- CENTER PANE: LEARNING VIEW, INTERACTIVE 8-STEP PR DIAGRAM & SOCRATIC TUTOR -->
@@ -851,6 +865,9 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
             <option value="typed">Modality: Typed Text</option>
             <option value="voice_transcript">Modality: Voice Transcript (§15B)</option>
           </select>
+          <button type="button" id="btn-voice-dictate" class="btn-small" data-testid="btn-voice-dictate">
+            🎤 Start Voice Dictation (§15B Web Speech API)
+          </button>
         </div>
 
         <div class="composer-actions">
@@ -871,10 +888,78 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         <code>${escapeHtml(vm.sourceSetId)} (Tiers 1–4)</code>
       </h2>
 
+      <!-- INLINE READER TEXT-SELECTION HIGHLIGHT / NOTE POPOVER (§25 / Slice 1B) -->
+      <div id="reader-selection-popover" class="alert-banner resume-banner hidden" data-testid="reader-selection-popover">
+        <strong>Inline Passage Selection (§25 Popover):</strong>
+        <span id="popover-selection-preview"></span>
+        <div class="composer-actions" style="margin-top:0.35rem;">
+          <button type="button" id="btn-popover-highlight" class="btn-small btn-primary" data-testid="btn-popover-highlight">
+            Save Highlight on Selection
+          </button>
+          <button type="button" id="btn-popover-tutor-note" class="btn-small" data-testid="btn-popover-tutor-note">
+            Add Tutor Note on Selection
+          </button>
+        </div>
+      </div>
+
       <h3>Active Source Chunks (Direct #anchor Citations Only — 0.37 Fix)</h3>
       <div id="source-chunks-list" data-testid="source-chunks-list">
         ${sourceChunksHtml}
       </div>
+
+      <h3>Tier 3 Candidate Sources Pending Learner Approval (§19 / A2)</h3>
+      <ul id="pending-sources-list" class="audit-list" data-testid="pending-sources-list">
+        ${
+          vm.pendingCandidateSources.length === 0
+            ? `<li>No pending Tier 3 community sources awaiting approval.</li>`
+            : vm.pendingCandidateSources
+                .map(
+                  (ps) =>
+                    `<li data-pending-source-id="${escapeHtml(ps.id)}">
+                       <strong>${escapeHtml(ps.title)}</strong> (${escapeHtml(
+                         ps.publisher
+                       )}) · <code>Tier ${ps.trustTier}</code>
+                       <div><a href="${escapeHtml(ps.canonicalUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+                         ps.canonicalUrl
+                       )}</a></div>
+                       <div class="composer-actions" style="margin-top:0.3rem;">
+                         <button type="button" class="btn-small btn-primary btn-approve-source" data-source-id="${escapeHtml(
+                           ps.id
+                         )}">Approve into Source Set</button>
+                         <button type="button" class="btn-small btn-warning btn-reject-source" data-source-id="${escapeHtml(
+                           ps.id
+                         )}">Reject</button>
+                       </div>
+                     </li>`
+                )
+                .join("")
+        }
+      </ul>
+
+      <h3>Direct PDF / Reference Upload &amp; Primary Discovery (§18–21 / Pass 5 Rank 3)</h3>
+      <form id="source-upload-form" class="composer-box" data-testid="source-upload-form" style="margin-bottom:0.65rem;">
+        <input type="text" id="upload-source-title" data-testid="upload-source-title"
+          style="width:100%; margin-bottom:0.35rem;" value="Q-SYS / Crestron Field Commissioning Notes" />
+        <div class="composer-actions">
+          <input type="text" id="upload-source-publisher" data-testid="upload-source-publisher"
+            value="Learner Direct Upload" />
+          <select id="upload-source-tier" data-testid="upload-source-tier">
+            <option value="4">Tier 4 · Learner Upload / Reference</option>
+            <option value="1">Tier 1 · Official Manual PDF</option>
+            <option value="2">Tier 2 · Maintainer Reference</option>
+            <option value="3">Tier 3 · Community Blog (Requires Approval)</option>
+          </select>
+        </div>
+        <textarea id="upload-source-text" data-testid="upload-source-text"># Section 1: AEC Reference Rules\nNever route local voice-lift microphones into their own AEC Reference.\n\n## Section 2: Gain Staging\nSet analog mic preamp gain before digital trim.</textarea>
+        <div class="composer-actions">
+          <button type="submit" id="btn-upload-source" class="btn-primary btn-small" data-testid="btn-upload-source">
+            Ingest Direct Upload (SHA-256 Dedupe + #anchor Chunking)
+          </button>
+          <button type="button" id="btn-discover-sources" class="btn-small" data-testid="btn-discover-sources">
+            Discover Primary Sources (Python / DSP / PMP)
+          </button>
+        </div>
+      </form>
 
       <h3>Save Reading Highlight or Contextual Tutor Note (§25 / A8 / 0.42)</h3>
       <form id="reader-note-form" class="composer-box" data-testid="reader-note-form">
@@ -1291,6 +1376,112 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           snapshotVersion: latestVer,
         });
         renderFromWorkspace(data.workspace);
+      });
+
+      // Slice 1B: Inline Reader Text-Selection Popover (§25)
+      let activePopoverChunkId = "CHK-SRC-T1-GH-PR-1";
+      let activePopoverSelection = "";
+      document.getElementById("source-chunks-list").addEventListener("mouseup", (ev) => {
+        const sel = window.getSelection ? String(window.getSelection()).trim() : "";
+        const card = ev.target.closest ? ev.target.closest(".source-chunk-card") : null;
+        const popover = document.getElementById("reader-selection-popover");
+        if (sel && card) {
+          activePopoverChunkId = card.getAttribute("data-chunk-id");
+          activePopoverSelection = sel;
+          document.getElementById("popover-selection-preview").textContent =
+            ' "' + sel.slice(0, 80) + '" (' + activePopoverChunkId + ")";
+          popover.classList.remove("hidden");
+        }
+      });
+
+      document.getElementById("btn-popover-highlight").addEventListener("click", async () => {
+        const data = await postJson("/api/workspace/note", {
+          goalId: currentVm.activeGoal.id,
+          sourceChunkId: activePopoverChunkId,
+          noteType: "highlight",
+          selectionText: activePopoverSelection || "Selected passage",
+          learnerComment: "Saved via inline §25 reader popover",
+        });
+        document.getElementById("reader-selection-popover").classList.add("hidden");
+        renderFromWorkspace(data.workspace);
+      });
+
+      document.getElementById("btn-popover-tutor-note").addEventListener("click", () => {
+        document.getElementById("note-chunk-id").value = activePopoverChunkId;
+        document.getElementById("note-selection-text").value = activePopoverSelection;
+        document.getElementById("note-type").value = "tutor_note";
+        document.getElementById("note-learner-comment").focus();
+      });
+
+      // Slice 1B: Web Speech API Voice Dictation (§15B / A10)
+      document.getElementById("btn-voice-dictate").addEventListener("click", () => {
+        document.getElementById("input-modality").value = "voice_transcript";
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRec) {
+          const rec = new SpeechRec();
+          rec.lang = "en-US";
+          rec.onresult = (e) => {
+            const transcript = e.results[0][0].transcript;
+            document.getElementById("input-learner-utterance").value = transcript;
+          };
+          rec.start();
+        } else {
+          document.getElementById("input-learner-utterance").placeholder =
+            "Voice Transcript Mode (§15B active): speak or paste transcribed utterance...";
+        }
+      });
+
+      // Slice 1B: Dynamic Goal Creation Interview (§4 / §33)
+      document.getElementById("goal-interview-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const data = await postJson("/api/workspace/create-goal", {
+          goalId: document.getElementById("interview-goal-id").value,
+          templateId: document.getElementById("interview-template-id").value,
+        });
+        window.location.href = "/workspace/" + data.workspace.activeGoal.id;
+      });
+
+      // Slice 1B: Direct PDF / Reference Upload & Primary Discovery (§18-21)
+      document.getElementById("source-upload-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        await postJson("/api/workspace/upload-source", {
+          goalId: currentVm.activeGoal.id,
+          title: document.getElementById("upload-source-title").value,
+          publisher: document.getElementById("upload-source-publisher").value,
+          trustTier: Number(document.getElementById("upload-source-tier").value),
+          rawText: document.getElementById("upload-source-text").value,
+        });
+        window.location.reload();
+      });
+
+      document.getElementById("btn-discover-sources").addEventListener("click", async () => {
+        await postJson("/api/workspace/discover-sources", {
+          goalId: currentVm.activeGoal.id,
+          domainQuery: currentVm.activeGoal.title,
+        });
+        window.location.reload();
+      });
+
+      document.querySelectorAll(".btn-approve-source").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          await postJson("/api/workspace/review-source", {
+            goalId: currentVm.activeGoal.id,
+            sourceId: btn.getAttribute("data-source-id"),
+            decision: "approved",
+          });
+          window.location.reload();
+        });
+      });
+
+      document.querySelectorAll(".btn-reject-source").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          await postJson("/api/workspace/review-source", {
+            goalId: currentVm.activeGoal.id,
+            sourceId: btn.getAttribute("data-source-id"),
+            decision: "rejected",
+          });
+          window.location.reload();
+        });
       });
     })();
   </script>

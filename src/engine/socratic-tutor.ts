@@ -19,6 +19,7 @@ import type {
   SubcheckEvaluationResult,
 } from "../lib/llm/provider.ts";
 import { CompetencyEngine, type CompetencyStateRecord } from "./competency.ts";
+import { normalizeVoiceTranscript } from "./source-pipeline.ts";
 import { SyllabusRouter, type SyllabusRouteState } from "./syllabus-router.ts";
 
 export interface InteractiveDiagramArtifact {
@@ -246,11 +247,16 @@ export class SocraticTutorEngine {
       .prepare(`UPDATE activity_events SET current_assistance_level = ? WHERE id = ?`)
       .run(effectiveAssistance, params.activityEventId);
 
-    // Evaluate binary sub-checks
+    const normalizedUtterance =
+      params.modality === "voice_transcript"
+        ? normalizeVoiceTranscript(params.learnerUtterance)
+        : params.learnerUtterance;
+
+    // Evaluate binary sub-checks (§15B modality-independent grading equivalence)
     const evaluation = await this.llm.evaluateCriterionAttempt({
       criterionId: params.criterionId,
       requiredSubchecks,
-      learnerUtterance: params.learnerUtterance,
+      learnerUtterance: normalizedUtterance,
       userDomainBackground: userRow.domain_background_notes,
     });
 

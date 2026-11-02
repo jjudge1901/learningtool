@@ -2,21 +2,21 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "03"
+version: "04"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R6
+r_id:    R7
 ---
 
 # learningtool — Handoff
 
-## Current State — R6 · 2026-11-01 21:39 · antigravity
-Goal:       Implement `Slice 1A.2` (responsive 3-pane workspace UI, Next.js App Router pages/API handlers, standalone Node 24 HTTP server, and end-to-end 3-pane UI + API regression suite) on top of the verified `Slice 1A.1` core engine.
-State:      Complete `Slice 1A` (`Slice 1A.1` + `Slice 1A.2`) implemented and verified via `node --test tests/phase0-regression.test.ts tests/slice1a2-workspace-ui.test.ts` (`8/8` tests across `2` suites passing, `0` failures in `424.40ms`).
-Files:      `src/server/workspace-service.ts`, `src/ui/workspace-renderer.ts`, `src/app/workspace/[goalId]/page-controller.ts`, `src/app/workspace/[goalId]/page.tsx`, `src/app/api/workspace/[action]/route.ts`, `src/server/app-server.ts`, `tests/slice1a2-workspace-ui.test.ts`, `tests/phase0-regression.test.ts`, `package.json`, `docs/learningtool_design_plan.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
-Next step:  Await owner decision on whether to proceed to `Slice 1B` (dynamic Goal Creation Interview + DAG cycle validator, direct PDF/file upload + Tavily primary-source discovery, inline text-selection popovers, and Web Speech API voice mode) or wire a live `GeminiRubricProvider` adapter first.
-Blocked by: None (awaiting user selection of next slice).
+## Current State — R7 · 2026-11-01 21:55 · antigravity
+Goal:       Implement `Slice 1B` (dynamic Goal Creation Interview + §33 UAT templates + DAG cycle validator, direct PDF/file upload + primary-source discovery across Tiers 1–4, inline text-selection reader popovers, and §15B Web Speech API voice equivalence) and verify with `tests/slice1b-ingestion-and-voice.test.ts`.
+State:      Complete V1 (`Slice 1A.1` + `Slice 1A.2` + `Slice 1B`) implemented and verified via `node --test tests/phase0-regression.test.ts tests/slice1a2-workspace-ui.test.ts tests/slice1b-ingestion-and-voice.test.ts` (`11/11` tests across `3` suites passing, `0` failures in `507.38ms`).
+Files:      `src/engine/goal-orchestrator.ts`, `src/engine/source-pipeline.ts`, `src/engine/socratic-tutor.ts`, `src/server/workspace-service.ts`, `src/ui/workspace-renderer.ts`, `src/app/api/workspace/[action]/route.ts`, `tests/slice1b-ingestion-and-voice.test.ts`, `tests/slice1a2-workspace-ui.test.ts`, `tests/phase0-regression.test.ts`, `package.json`, `docs/learningtool_design_plan.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
+Next step:  Await owner decision on whether to wire the live `GeminiRubricProvider` (`gemini-2.5-flash` / `gemini-2.5-pro`) and Supabase PostgreSQL migration exporter or launch the local 3-Pane Workspace server (`npm start` at `http://127.0.0.1:3000`) for interactive UAT inspection.
+Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`).
 
 ## Locked Decisions
@@ -26,5 +26,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-01] | R4 | Approve Phase 0 + 6 refinements and adopt Next.js + Supabase (PostgreSQL + `pgvector` + Auth RLS + Storage) + Gemini (`2.5-flash` dialogue / `2.5-pro` rubric evaluation behind `LLMProvider`) split into `Slice 1A` (Seeded Core Loop + 32-assertion headless test suite) and `Slice 1B` (Dynamic Ingestion, Reader Popovers & Voice) | Ruled out polyglot microservices (React + FastAPI + Neo4j + Pinecone) and monolithic big-bang Slice 1 build following independent `steel_and_straw_men` review (`77247738-fe01-4426-a70f-511a4fb0008e`).
 - [2026-11-01] | R5 | Approve `docs/learningtool_design_plan.md` (`status: active`) and execute `Slice 1A.1` first (headless relational store with nested `SAVEPOINT` ACID transactions, seeded Git/GitHub DAG + Tier 1–4 corpus, `CompetencyEngine`, `SyllabusRouter`, `SocraticTutorEngine`, and `tests/phase0-regression.test.ts` verifying all 32 Phase 0 assertions before building the 3-pane UI in `Slice 1A.2`) | Ruled out building UI components before proving the state machine, rubric evaluator, and route transaction invariants headlessly (`Pass 5` De-Risk Step 1).
 - [2026-11-01] | R6 | Implement `Slice 1A.2` using a shared Web-Standard `Request -> Response` handler (`handleWorkspaceHttpRequest`), Next.js App Router dynamic routes (`src/app/workspace/[goalId]/page.tsx` and `src/app/api/workspace/[action]/route.ts`), and a zero-dependency Node 24 HTTP server (`src/server/app-server.ts`) verified by `tests/slice1a2-workspace-ui.test.ts` | Ruled out requiring external runtime packages before verifying the full 3-pane UI and API loop inside the standard sandbox.
+- [2026-11-01] | R7 | Implement `Slice 1B` (`GoalOrchestrator` with §33 UAT templates + `detectCycles()` DAG validation + Human-in-the-Loop syllabus confirmation card; `SourceAcquisitionPipeline` with SHA-256 deduplicated direct uploads, `#anchor` heading chunking, Google Search URL blocking, and Tier 3 `pending_learner` approval gating; inline §25 reader selection popovers; and §15B `normalizeVoiceTranscript` voice modality equivalence) verified by `tests/slice1b-ingestion-and-voice.test.ts` | Ruled out auto-trusting Tier 3 community blogs without learner confirmation or grading raw voice disfluencies without normalization.
 
 ## Corrections
