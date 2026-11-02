@@ -90,6 +90,8 @@ export function detectCycles(edges: DependencyEdge[]): void {
   }
 }
 
+let cachedSchemaSql: string | null = null;
+
 export class LearningStore {
   public readonly db: DatabaseSync;
   private transactionDepth = 0;
@@ -97,9 +99,11 @@ export class LearningStore {
   constructor(dbPath = ":memory:") {
     this.db = new DatabaseSync(dbPath);
     this.db.exec("PRAGMA foreign_keys = ON;");
-    const __dirname = path.dirname(fileURLToPath(import.meta.url));
-    const schemaSql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
-    this.db.exec(schemaSql);
+    if (cachedSchemaSql === null) {
+      const __dirname = path.dirname(fileURLToPath(import.meta.url));
+      cachedSchemaSql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
+    }
+    this.db.exec(cachedSchemaSql);
   }
 
   /**

@@ -16,13 +16,21 @@ export interface SeededGitEnvironment {
   fixtureData: Record<string, unknown>;
 }
 
+let cachedFixtureData: Record<string, unknown> | null = null;
+
 export function seedGitLearningEnvironment(
   store: LearningStore,
   nowIso = "2026-11-01T20:00:00Z"
 ): SeededGitEnvironment {
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  const fixturePath = path.resolve(__dirname, "../../data/phase0_git_fixtures.json");
-  const fixtureData = JSON.parse(fs.readFileSync(fixturePath, "utf8"));
+  if (cachedFixtureData === null) {
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const fixturePath = path.resolve(__dirname, "../../data/phase0_git_fixtures.json");
+    cachedFixtureData = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as Record<
+      string,
+      unknown
+    >;
+  }
+  const fixtureData = cachedFixtureData;
 
   const userId = "USR-PRIMARY-01";
   const primaryGoalId = "GOAL-GIT-PROFICIENCY";

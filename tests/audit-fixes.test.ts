@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { describe, it } from "node:test";
 import { GeminiLLMProvider } from "../src/lib/llm/gemini-provider.ts";
 import { handleWorkspaceHttpRequest } from "../src/server/app-server.ts";
@@ -329,5 +330,28 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.ok(names.includes("idx_activity_events_user_goal"));
     assert.ok(names.includes("idx_evidence_obs_user_concept"));
     assert.ok(names.includes("idx_route_revisions_goal_ver"));
+  });
+
+  it("P6: LearningStore and seedGitLearningEnvironment cache schema.sql and phase0_git_fixtures.json across instantiations", () => {
+    // Warm up cache once
+    new WorkspaceService(":memory:");
+
+    let diskReads = 0;
+    const origReadFileSync = fs.readFileSync;
+    fs.readFileSync = ((...args: Parameters<typeof fs.readFileSync>) => {
+      const target = String(args[0]);
+      if (target.includes("schema.sql") || target.includes("phase0_git_fixtures.json")) {
+        diskReads++;
+      }
+      return origReadFileSync(...args);
+    }) as typeof fs.readFileSync;
+
+    try {
+      new WorkspaceService(":memory:");
+      new WorkspaceService(":memory:");
+      assert.equal(diskReads, 0, "Expected 0 redundant synchronous readFileSync calls after cache warm-up");
+    } finally {
+      fs.readFileSync = origReadFileSync;
+    }
   });
 });
