@@ -159,4 +159,30 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.match(html, /esc\(obs\.evaluatorRationale\)/);
     assert.match(html, /esc\(vm\.syllabusRoute\.driftAlertMessage\)/);
   });
+
+  it("X2: ingestDirectUpload rejects non-http/https URL schemes and case-insensitive google.com/search links", () => {
+    const svc = new WorkspaceService(":memory:");
+    assert.throws(
+      () =>
+        svc.uploadWorkspaceSource({
+          title: "XSS Source",
+          publisher: "Attacker",
+          canonicalUrl: "javascript:alert(1)",
+          trustTier: 4,
+          rawText: "# Test\nPayload",
+        }),
+      /Invalid canonicalUrl protocol/
+    );
+    assert.throws(
+      () =>
+        svc.uploadWorkspaceSource({
+          title: "Search Link",
+          publisher: "Test",
+          canonicalUrl: "HTTPS://WWW.GOOGLE.COM/search?q=git",
+          trustTier: 4,
+          rawText: "# Test\nSearch",
+        }),
+      /Google Search redirect URLs are prohibited/
+    );
+  });
 });

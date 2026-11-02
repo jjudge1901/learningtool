@@ -138,7 +138,19 @@ export class SourceAcquisitionPipeline {
       input.canonicalUrl?.trim() ||
       `https://local-vault.learningtool.internal/uploads/${slugifyAnchor(input.title)}`;
 
-    if (canonicalUrl.includes("google.com/search")) {
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(canonicalUrl);
+    } catch {
+      throw new Error(`Invalid canonicalUrl format: ${canonicalUrl}`);
+    }
+    if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+      throw new Error(
+        `Invalid canonicalUrl protocol (${parsedUrl.protocol}): only http: and https: URLs are permitted.`
+      );
+    }
+
+    if (canonicalUrl.toLowerCase().includes("google.com/search")) {
       throw new Error(
         "Google Search redirect URLs are prohibited in source citations (Phase 0 0.37-0.38 fix). Provide a direct canonical URL."
       );
