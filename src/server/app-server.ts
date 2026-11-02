@@ -49,16 +49,12 @@ export function loadDotEnvIfPresent(
   return loaded;
 }
 
-async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+async function readRawBody(req: http.IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
-  const raw = Buffer.concat(chunks).toString("utf8").trim();
-  if (!raw) {
-    return {};
-  }
-  return JSON.parse(raw) as Record<string, unknown>;
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 export async function handleWorkspaceHttpRequest(
@@ -87,10 +83,27 @@ export async function handleWorkspaceHttpRequest(
 
     if (pathname.startsWith("/api/workspace/")) {
       const action = decodeURIComponent(pathname.slice("/api/workspace/".length));
-      const body =
-        request.method === "POST"
-          ? ((await request.json().catch(() => ({}))) as Record<string, unknown>)
-          : { goalId: url.searchParams.get("goalId") ?? undefined };
+      let body: Record<string, unknown> = {};
+      if (request.method === "POST") {
+        const rawText = (await request.text()).trim();
+        if (rawText.length > 0) {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(rawText);
+          } catch {
+            return new Response(JSON.stringify({ error: "Invalid JSON request body." }), {
+              status: 400,
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+            });
+          }
+          body =
+            parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+              ? (parsed as Record<string, unknown>)
+              : {};
+        }
+      } else {
+        body = { goalId: url.searchParams.get("goalId") ?? undefined };
+      }
       const { status, payload } = await dispatchWorkspaceAction(action, body, service);
       return new Response(JSON.stringify(payload), {
         status,
@@ -115,23 +128,28 @@ export function createWorkspaceHttpServer(
   service: WorkspaceService = new WorkspaceService(":memory:")
 ): http.Server {
   return http.createServer(async (req, res) => {
-    const rawBody =
-      req.method === "POST" ? JSON.stringify(await readJsonBody(req)) : undefined;
-    const webReq = new Request(
-      `http://${req.headers.host ?? "127.0.0.1"}${req.url ?? "/"}`,
-      {
-        method: req.method ?? "GET",
-        headers: { "Content-Type": "application/json" },
-        body: rawBody,
-      }
-    );
-    const webRes = await handleWorkspaceHttpRequest(webReq, service);
-    const headersObj: Record<string, string> = {};
-    webRes.headers.forEach((v, k) => {
-      headersObj[k] = v;
-    });
-    res.writeHead(webRes.status, headersObj);
-    res.end(await webRes.text());
+    try {
+      const rawBody = req.method === "POST" ? await readRawBody(req) : undefined;
+      const webReq = new Request(
+        `http://${req.headers.host ?? "127.0.0.1"}${req.url ?? "/"}`,
+        {
+          method: req.method ?? "GET",
+          headers: { "Content-Type": "application/json" },
+          body: rawBody,
+        }
+      );
+      const webRes = await handleWorkspaceHttpRequest(webReq, service);
+      const headersObj: Record<string, string> = {};
+      webRes.headers.forEach((v, k) => {
+        headersObj[k] = v;
+      });
+      res.writeHead(webRes.status, headersObj);
+      res.end(await webRes.text());
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Bad request";
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: message }));
+    }
   });
 }
 

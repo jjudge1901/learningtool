@@ -9,9 +9,11 @@ import type { WorkspaceService } from "../../../../server/workspace-service.ts";
 
 export async function dispatchWorkspaceAction(
   action: string,
-  body: Record<string, unknown>,
+  rawBody: Record<string, unknown> | null | undefined,
   service: WorkspaceService = getSharedWorkspaceService()
 ): Promise<{ status: number; payload: unknown }> {
+  const body: Record<string, unknown> =
+    rawBody && typeof rawBody === "object" && !Array.isArray(rawBody) ? rawBody : {};
   switch (action) {
     case "state": {
       const goalId = typeof body.goalId === "string" ? body.goalId : undefined;
@@ -202,7 +204,22 @@ export async function POST(
   context: { params: Promise<{ action: string }> | { action: string } }
 ): Promise<Response> {
   const { action } = await Promise.resolve(context.params);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  let body: Record<string, unknown> = {};
+  const rawText = (await request.text()).trim();
+  if (rawText.length > 0) {
+    try {
+      const parsed = JSON.parse(rawText);
+      body =
+        parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : {};
+    } catch {
+      return new Response(JSON.stringify({ error: "Invalid JSON request body." }), {
+        status: 400,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
+  }
   const { status, payload } = await dispatchWorkspaceAction(action, body);
   return new Response(JSON.stringify(payload), {
     status,
