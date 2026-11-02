@@ -11,11 +11,11 @@ r_id:    R13
 
 # learningtool — Handoff
 
-## Current State — R15 · 2026-11-01 22:35 · antigravity
-Goal:       Build and verify the V1 Adaptive Learning Platform (`learningtool` — `Phase 0`, `Slice 1A.1`, `Slice 1A.2`, `Slice 1B`, `Slice 1C`, and persistent SQLite disk storage) and package session continuity via `/handoff`.
-State:      Complete V1 (`Slice 1A.1` + `Slice 1A.2` + `Slice 1B` + `Slice 1C` + persistent `data/learningtool.db` storage) verified (`node --test tests/phase0-regression.test.ts tests/slice1a2-workspace-ui.test.ts tests/slice1b-ingestion-and-voice.test.ts tests/slice1c-gemini-and-supabase.test.ts → ℹ tests 16, ℹ suites 4, ℹ pass 16, ℹ fail 0, ℹ duration_ms 797.6272`; `python scripts/validate_phase0.py → PASS: Phase 0 validation succeeded — 32/32 items populated, 0 blank cells`); local UAT server active (`node src/server/app-server.ts → Adaptive Mastery 3-Pane Workspace listening at http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`).
-Files:      `docs/learningtool_handoff.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_design_plan.md`, `src/server/app-server.ts`, `src/server/workspace-service.ts`, `src/ui/workspace-renderer.ts`, `src/engine/competency.ts`, `src/engine/syllabus-router.ts`, `src/engine/socratic-tutor.ts`, `src/engine/goal-orchestrator.ts`, `src/engine/source-pipeline.ts`, `src/lib/llm/gemini-provider.ts`, `data/supabase_migration_v1.sql`
-Next step:  Review interactive browser UAT feedback from `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` (or run `/audit_code` across `src/` / implement `Slice 1D` binary `.pdf` upload + live Tavily search).
+## Current State — R17 · 2026-11-01 22:50 · antigravity
+Goal:       Execute `/audit_code all` (4-lens read-only audit across `crash`, `perf`, `structure`, `security`) on `learningtool` and produce `docs/learningtool_all-audit_review.md`.
+State:      Completed 4-lens read-only code audit (`docs/learningtool_all-audit_review.md`, `9 High, 18 Medium, 6 Low — start with C1`) across 100% (`16/16`) of `src/` files with 4 parallel lens subagents and a Pass 3 Refutation Verifier subagent; test suite verified (`npm test → ℹ tests 16, ℹ suites 4, ℹ pass 16, ℹ fail 0, ℹ duration_ms 713.6196`); `C1` crash reproduced (`node -e "...createWorkspaceRelatedGoal...updateWorkspacePace..." → VERIFIED_C1: TypeError Cannot read properties of undefined (reading 'days_since_last_session')`).
+Files:      `docs/learningtool_all-audit_review.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
+Next step:  Await owner decision on running `/fix_code` against `docs/learningtool_all-audit_review.md` (`9 High, 18 Medium, 6 Low — start with C1`).
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`).
 
@@ -32,5 +32,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-01] | R11 | Default `src/server/app-server.ts` to persistent SQLite disk storage (`data/learningtool.db`, ignored by `.gitignore`) with idempotent `seedGitLearningEnvironment` startup checks and built-in `.env` loading (`loadDotEnvIfPresent`) | Ruled out ephemeral `:memory:` default on standalone server launches so learner turns, notes, and goals survive server restarts.
 - [2026-11-01] | R13 | Confirm Year-1 concurrency (`<= 15` concurrent active study sessions) and reference manual upload ceiling (`<= 100 MB` per PDF) in `docs/learningtool_design_plan.md` (`v03`) | Confirms single-database synchronous graph traversal (`<2 ms`) and direct-to-storage upload sizing without extra queue/cache infrastructure in V1.
 - [2026-11-01] | R15 | Package and close the V1 build session via `/handoff` while keeping the local 3-Pane Workspace UAT server active at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` | Allows interactive browser UAT at the owner's pace with full continuity for the next session.
+- [2026-11-01] | R17 | Complete 4-lens read-only code audit (`/audit_code all` → `docs/learningtool_all-audit_review.md`) with 4 parallel lens subagents (`crash`, `perf`, `structure`, `security`) and an independent Pass 3 Refutation Verifier subagent, yielding `9 High, 18 Medium, 6 Low — start with C1` | Ruled out unverified or refuted static claims (downgraded 4 false-positive High candidates during Pass 3 refutation check).
 
 ## Corrections
