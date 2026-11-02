@@ -432,6 +432,14 @@ export class GoalOrchestrator {
           )
           .run(input.goalId, c.id, c.targetLevel);
 
+        const existingCrit = this.store.db
+          .prepare(`SELECT id, goal_id FROM demonstration_criteria WHERE id = ?`)
+          .get(c.criterionId) as { id: string; goal_id: string } | undefined;
+        const resolvedConceptCritId =
+          existingCrit && existingCrit.goal_id !== input.goalId
+            ? `${c.criterionId}-${input.goalId}`
+            : c.criterionId;
+
         this.store.db
           .prepare(
             `INSERT OR REPLACE INTO demonstration_criteria
@@ -439,7 +447,7 @@ export class GoalOrchestrator {
              VALUES (?, 1, 'concept', ?, ?, ?, ?, ?, 1, 'description', '[]')`
           )
           .run(
-            c.criterionId,
+            resolvedConceptCritId,
             c.id,
             input.goalId,
             c.targetLevel,
@@ -464,7 +472,7 @@ export class GoalOrchestrator {
               `LCS-${input.userId}-${c.id}`,
               input.userId,
               c.id,
-              JSON.stringify([c.criterionId])
+              JSON.stringify([resolvedConceptCritId])
             );
         }
 
@@ -480,14 +488,32 @@ export class GoalOrchestrator {
         this.store.addConceptDependency(edge);
       }
 
-      // Add Capabilities & Capability Criteria
+      // Add Capabilities & Capability Criteria (namespacing IDs if template is provisioned more than once)
+      const capIdMap = new Map<string, string>();
       for (const cap of capabilities) {
+        const existingCap = this.store.db
+          .prepare(`SELECT id, goal_id FROM capabilities WHERE id = ?`)
+          .get(cap.id) as { id: string; goal_id: string } | undefined;
+        const resolvedCapId =
+          existingCap && existingCap.goal_id !== input.goalId
+            ? `${cap.id}-${input.goalId}`
+            : cap.id;
+        capIdMap.set(cap.id, resolvedCapId);
+
+        const existingCapCrit = this.store.db
+          .prepare(`SELECT id, goal_id FROM demonstration_criteria WHERE id = ?`)
+          .get(cap.criterionId) as { id: string; goal_id: string } | undefined;
+        const resolvedCapCritId =
+          existingCapCrit && existingCapCrit.goal_id !== input.goalId
+            ? `${cap.criterionId}-${input.goalId}`
+            : cap.criterionId;
+
         this.store.db
           .prepare(
-            `INSERT INTO capabilities (id, goal_id, title, action_description, sequence_order)
+            `INSERT OR REPLACE INTO capabilities (id, goal_id, title, action_description, sequence_order)
              VALUES (?, ?, ?, ?, ?)`
           )
-          .run(cap.id, input.goalId, cap.title, cap.actionDescription, cap.sequenceOrder);
+          .run(resolvedCapId, input.goalId, cap.title, cap.actionDescription, cap.sequenceOrder);
 
         for (const bcId of cap.blockingConceptIds) {
           this.store.db
@@ -496,7 +522,7 @@ export class GoalOrchestrator {
                 (capability_id, concept_id, is_blocking, required_concept_level)
                VALUES (?, ?, 1, 'working_knowledge')`
             )
-            .run(cap.id, bcId);
+            .run(resolvedCapId, bcId);
         }
 
         this.store.db
@@ -506,8 +532,8 @@ export class GoalOrchestrator {
              VALUES (?, 1, 'capability', ?, ?, 'proficiency', ?, ?, 1, 'command_or_artifact', '[]')`
           )
           .run(
-            cap.criterionId,
-            cap.id,
+            resolvedCapCritId,
+            resolvedCapId,
             input.goalId,
             cap.observableRubric,
             JSON.stringify(cap.binarySubchecks)
@@ -520,23 +546,25 @@ export class GoalOrchestrator {
              VALUES (?, ?, 'capability', ?, 'unverified', 0, 0, '[]', ?, NULL, NULL, 1)`
           )
           .run(
-            `LCS-${input.userId}-${cap.id}`,
+            `LCS-${input.userId}-${resolvedCapId}`,
             input.userId,
-            cap.id,
-            JSON.stringify([cap.criterionId])
+            resolvedCapId,
+            JSON.stringify([resolvedCapCritId])
           );
       }
 
       for (const ce of capabilityEdges) {
+        const parentCapId = capIdMap.get(ce.parentId) ?? ce.parentId;
+        const prereqCapId = capIdMap.get(ce.prerequisiteId) ?? ce.prerequisiteId;
         this.store.db
           .prepare(
-            `INSERT INTO capability_dependencies
+            `INSERT OR REPLACE INTO capability_dependencies
               (capability_id, prerequisite_capability_id, is_blocking, required_level)
              VALUES (?, ?, ?, ?)`
           )
           .run(
-            ce.parentId,
-            ce.prerequisiteId,
+            parentCapId,
+            prereqCapId,
             ce.isBlocking ? 1 : 0,
             ce.requiredLevel
           );
@@ -545,7 +573,7 @@ export class GoalOrchestrator {
       // Initialize Engagement State (§16.1)
       this.store.db
         .prepare(
-          `INSERT INTO learning_engagement_state
+          `INSERT OR REPLACE INTO learning_engagement_state
             (user_id, goal_id, planned_sessions, actual_sessions, typical_duration_minutes, consecutive_deferrals, days_since_last_session, retention_verification_due, goal_review_recommended, goal_review_reasons_json, plan_version)
            VALUES (?, ?, ?, 0, ?, 0, 0, 0, 0, '[]', 1)`
         )
@@ -557,7 +585,7 @@ export class GoalOrchestrator {
         );
 
       const initialCapabilityPath = capabilities.map((cap) => ({
-        capabilityId: cap.id,
+        capabilityId: capIdMap.get(cap.id) ?? cap.id,
         title: cap.title,
         status: "unverified" as CompetencyLevel,
         prerequisiteReady: cap.blockingConceptIds.every((cid) =>
@@ -566,8 +594,9 @@ export class GoalOrchestrator {
       }));
 
       const topPriorities = remainingVerificationConceptIds.slice(0, 3);
+      const firstCapId = capabilities[0] ? capIdMap.get(capabilities[0].id) ?? capabilities[0].id : undefined;
       const activeNodeId =
-        capabilities[0]?.id ?? remainingVerificationConceptIds[0] ?? concepts[0].id;
+        firstCapId ?? remainingVerificationConceptIds[0] ?? concepts[0].id;
 
       this.store.db
         .prepare(

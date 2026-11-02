@@ -1441,6 +1441,18 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       });
 
       // Slice 1B: Dynamic Goal Creation Interview (§4 / §33)
+      document.getElementById("interview-template-id").addEventListener("change", (ev) => {
+        const tpl = ev.target.value;
+        const map = {
+          "TEMPLATE-PYTHON-CLI": "GOAL-PYTHON-CLI-01",
+          "TEMPLATE-AV-DSP-QSYS": "GOAL-AV-DSP-01",
+          "TEMPLATE-PMI-PMP": "GOAL-PMI-PMP-01",
+        };
+        if (map[tpl]) {
+          document.getElementById("interview-goal-id").value = map[tpl];
+        }
+      });
+
       document.getElementById("goal-interview-form").addEventListener("submit", async (ev) => {
         ev.preventDefault();
         const data = await postJson("/api/workspace/create-goal", {

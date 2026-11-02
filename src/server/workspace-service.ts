@@ -310,9 +310,10 @@ export class WorkspaceService {
           `SELECT id, observable_behavior_rubric AS criterionStatement, binary_subchecks_json
              FROM demonstration_criteria
             WHERE target_type = 'concept' AND target_id = ?
+            ORDER BY CASE WHEN goal_id = ? THEN 0 ELSE 1 END
             LIMIT 1`
         )
-        .get(c.id) as
+        .get(c.id, activeGoal.id) as
         | { id: string; criterionStatement: string; binary_subchecks_json: string }
         | undefined;
 
@@ -370,9 +371,10 @@ export class WorkspaceService {
           `SELECT id, observable_behavior_rubric AS criterionStatement, binary_subchecks_json
              FROM demonstration_criteria
             WHERE target_type = 'capability' AND target_id = ?
+            ORDER BY CASE WHEN goal_id = ? THEN 0 ELSE 1 END
             LIMIT 1`
         )
-        .get(cap.id) as
+        .get(cap.id, activeGoal.id) as
         | { id: string; criterionStatement: string; binary_subchecks_json: string }
         | undefined;
 

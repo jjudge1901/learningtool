@@ -212,4 +212,22 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     );
     assert.equal(getTurnRes.status, 405);
   });
+
+  it("C6: getWorkspaceState scopes demonstration_criteria by goal_id and GoalOrchestrator avoids capability ID collision across repeated templates", () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.createGoalViaInterview({
+      goalId: "GOAL-PY-A",
+      templateId: "TEMPLATE-PYTHON-CLI",
+    });
+    const pyStateA = svc.getWorkspaceState("GOAL-PY-A");
+    const branchConceptInPy = pyStateA.concepts.find((c) => c.id === "CON-BRANCH-ISOLATION");
+    assert.equal(branchConceptInPy?.criterion?.id, "CRIT-PY-BRANCH-REUSE");
+
+    // Provisioning a second goal from the same template should not throw UNIQUE constraint failed
+    const second = svc.createGoalViaInterview({
+      goalId: "GOAL-PY-B",
+      templateId: "TEMPLATE-PYTHON-CLI",
+    });
+    assert.equal(second.creationResult.goalId, "GOAL-PY-B");
+  });
 });
