@@ -376,4 +376,48 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     );
     assert.equal(res.status, 413);
   });
+
+  it("X5: GeminiLLMProvider sends API key in x-goog-api-key header instead of URL query string", async () => {
+    let capturedUrl = "";
+    let capturedHeaders: Record<string, string> = {};
+    const provider = new GeminiLLMProvider({
+      apiKey: "secret-api-key-999",
+      fallbackToDeterministic: false,
+      fetchFn: async (input, init) => {
+        capturedUrl = String(input);
+        capturedHeaders = (init?.headers ?? {}) as Record<string, string>;
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        subcheckResults: { sc1: true },
+                        observationStatus: "demonstrated",
+                        misconceptionTag: "",
+                        blockingPrerequisiteConceptId: null,
+                        rationale: "OK",
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      },
+    });
+
+    await provider.evaluateCriterionAttempt({
+      criterionId: "CRIT-1",
+      requiredSubchecks: ["sc1"],
+      learnerUtterance: "test",
+      userDomainBackground: "",
+    });
+    assert.equal(capturedUrl.includes("secret-api-key-999"), false);
+    assert.equal(capturedHeaders["x-goog-api-key"], "secret-api-key-999");
+  });
 });

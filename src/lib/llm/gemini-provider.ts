@@ -212,12 +212,15 @@ export class GeminiLLMProvider implements LLMProvider {
     }
 
     const payload = this.buildRubricEvaluationPayload(params);
-    const endpoint = `${this.baseUrl}/${this.proModel}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+    const endpoint = `${this.baseUrl}/${this.proModel}:generateContent`;
 
     try {
       const response = await this.fetchFn(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
+        },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(15000),
       });
@@ -286,12 +289,15 @@ export class GeminiLLMProvider implements LLMProvider {
 
     const startMs = performance.now();
     const payload = this.buildSocraticTurnPayload(input);
-    const endpoint = `${this.baseUrl}/${this.flashModel}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+    const endpoint = `${this.baseUrl}/${this.flashModel}:generateContent`;
 
     try {
       const response = await this.fetchFn(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
+        },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(15000),
       });

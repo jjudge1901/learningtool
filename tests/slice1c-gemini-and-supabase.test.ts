@@ -86,7 +86,7 @@ describe("Slice 1C — Live Gemini Structured-Output Provider & Supabase Migrati
 
     assert.equal(capturedRequests.length, 1);
     assert.ok(
-      capturedRequests[0].url.includes("gemini-2.5-pro:generateContent?key=test-gemini-key-123")
+      capturedRequests[0].url.includes("gemini-2.5-pro:generateContent")
     );
     const genConfig = capturedRequests[0].body.generationConfig as {
       temperature: number;
