@@ -93,4 +93,38 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.equal(afterState.recentObservations.length, 0);
     assert.equal(afterState.syllabusRoute.routeVersion, 1);
   });
+
+  it("C5: WorkspaceService resolves goal-specific Source Set for activities/turns and scopes sourceChunks strictly to activeSourceSetId", async () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.createGoalViaInterview({
+      goalId: "GOAL-PY-SCOPED-01",
+      templateId: "TEMPLATE-PYTHON-CLI",
+    });
+    svc.uploadWorkspaceSource({
+      goalId: "GOAL-PY-SCOPED-01",
+      sourceId: "SRC-PY-ONLY-01",
+      title: "Python Venv Guide",
+      publisher: "PSF",
+      trustTier: 1,
+      rawText: "# Venv Isolation\nIsolate site-packages with venv.",
+    });
+
+    const turn = await svc.submitWorkspaceTurn({
+      goalId: "GOAL-PY-SCOPED-01",
+      conceptId: "CON-PY-VENV",
+      criterionId: "CRIT-PY-VENV",
+      learnerUtterance: "venv isolates site_packages and locks dependencies.",
+    });
+    assert.ok(
+      turn.turnResult.tutorTurn.citations.some((c) => c.chunkId.includes("SRC-PY-ONLY-01")),
+      "Expected tutor turn on GOAL-PY-SCOPED-01 to cite chunks from SSET-GOAL-PY-SCOPED-01"
+    );
+
+    const gitState = svc.getWorkspaceState("GOAL-GIT-PROFICIENCY");
+    assert.equal(
+      gitState.sourceChunks.some((c) => c.sourceId === "SRC-PY-ONLY-01"),
+      false,
+      "Expected GOAL-GIT-PROFICIENCY sourceChunks not to leak sources from SSET-GOAL-PY-SCOPED-01"
+    );
+  });
 });

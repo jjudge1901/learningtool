@@ -226,6 +226,13 @@ export class WorkspaceService {
     return row ? row.id : this.seeded.primaryGoalId;
   }
 
+  private resolveSourceSetId(goalId: string): string {
+    const row = this.store.db
+      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
+      .get(goalId) as { id: string } | undefined;
+    return row ? row.id : this.seeded.sourceSetId;
+  }
+
   public getWorkspaceState(requestedGoalId?: string): WorkspaceViewModel {
     const resolvedId = this.resolveGoalId(requestedGoalId);
     const goals = this.store.db
@@ -425,10 +432,7 @@ export class WorkspaceService {
       activeGoal.id
     );
 
-    const goalSourceSet = this.store.db
-      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
-      .get(activeGoal.id) as { id: string } | undefined;
-    const activeSourceSetId = goalSourceSet?.id ?? this.seeded.sourceSetId;
+    const activeSourceSetId = this.resolveSourceSetId(activeGoal.id);
 
     const chunkRows = this.store.db
       .prepare(
@@ -445,7 +449,7 @@ export class WorkspaceService {
                 COALESCE(ssm.conflict_note, '') AS conflictNote
            FROM source_chunks sc
            JOIN sources s ON s.id = sc.source_id
-           LEFT JOIN source_set_members ssm ON ssm.source_id = s.id AND ssm.source_set_id = ?
+           JOIN source_set_members ssm ON ssm.source_id = s.id AND ssm.source_set_id = ?
           WHERE s.approval_status IN ('auto_accepted', 'approved')
           ORDER BY s.trust_tier ASC, sc.id ASC`
       )
@@ -624,6 +628,7 @@ export class WorkspaceService {
     workspace: WorkspaceViewModel;
   } {
     const goalId = this.resolveGoalId(params.goalId);
+    const sourceSetId = this.resolveSourceSetId(goalId);
     const nowIso = params.nowIso ?? new Date().toISOString();
     const activityEventId = params.activityEventId ?? this.nextId("ACT");
 
@@ -633,7 +638,7 @@ export class WorkspaceService {
         userId: this.seeded.userId,
         goalId,
         sessionId: "SESS-UI",
-        sourceSetId: this.seeded.sourceSetId,
+        sourceSetId,
         nowIso,
       });
       return {
@@ -653,7 +658,7 @@ export class WorkspaceService {
         userId: this.seeded.userId,
         goalId,
         sessionId: "SESS-UI",
-        sourceSetId: this.seeded.sourceSetId,
+        sourceSetId,
         nowIso,
       });
       return {
@@ -675,7 +680,7 @@ export class WorkspaceService {
       activityScope: params.activityScope,
       capabilityId: params.capabilityId ?? null,
       targetCriterionIds: params.targetCriterionIds,
-      sourceSetId: this.seeded.sourceSetId,
+      sourceSetId,
       nowIso,
     });
 
@@ -736,7 +741,7 @@ export class WorkspaceService {
           activityScope: params.capabilityId ? "integration_challenge" : "concept_exercise",
           capabilityId: params.capabilityId ?? null,
           targetCriterionIds: [params.criterionId],
-          sourceSetId: this.seeded.sourceSetId,
+          sourceSetId: this.resolveSourceSetId(goalId),
           nowIso,
         });
       }
@@ -801,7 +806,7 @@ export class WorkspaceService {
           sessionId: "SESS-UI",
           activityScope: "reading",
           targetCriterionIds: ["CRIT-PULL-REQUESTS"],
-          sourceSetId: this.seeded.sourceSetId,
+          sourceSetId: this.resolveSourceSetId(goalId),
           nowIso,
         });
       }
