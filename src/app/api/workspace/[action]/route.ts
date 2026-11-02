@@ -161,13 +161,18 @@ export async function dispatchWorkspaceAction(
       return { status: 200, payload: result };
     }
     case "upload-source": {
+      const parsedTier = Number(body.trustTier ?? 4);
+      const validTier: 1 | 2 | 3 | 4 =
+        parsedTier === 1 || parsedTier === 2 || parsedTier === 3 || parsedTier === 4
+          ? parsedTier
+          : 4;
       const result = service.uploadWorkspaceSource({
         goalId: typeof body.goalId === "string" ? body.goalId : undefined,
         sourceId: typeof body.sourceId === "string" ? body.sourceId : undefined,
         title: String(body.title ?? "Uploaded Reference Document"),
         publisher: String(body.publisher ?? "Learner Direct Upload"),
         canonicalUrl: typeof body.canonicalUrl === "string" ? body.canonicalUrl : undefined,
-        trustTier: (Number(body.trustTier ?? 4) as 1 | 2 | 3 | 4),
+        trustTier: validTier,
         conflictNote: typeof body.conflictNote === "string" ? body.conflictNote : undefined,
         rawText: String(body.rawText ?? ""),
         nowIso: typeof body.nowIso === "string" ? body.nowIso : undefined,

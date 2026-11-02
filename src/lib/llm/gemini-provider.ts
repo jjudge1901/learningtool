@@ -75,7 +75,7 @@ export class GeminiLLMProvider implements LLMProvider {
       "1. Mark a sub-check TRUE only if the learner explicitly states or demonstrates it.",
       "2. Do NOT infer unstated sub-checks from partial answers (Phase 0 0.25-0.26).",
       "3. If the learner says 'i have no idea' or is blank, mark all sub-checks FALSE, observationStatus='untested', and identify the earliest blocking prerequisite concept.",
-      `4. Consider the learner's prior domain background (${params.userDomainBackground || "general"}) when tagging domain-transfer misconceptions (Phase 0 0.15).`,
+      "4. Consider the userDomainBackground field in the user JSON payload when tagging domain-transfer misconceptions (Phase 0 0.15).",
     ].join("\n");
 
     return {
@@ -91,6 +91,7 @@ export class GeminiLLMProvider implements LLMProvider {
                 criterionId: params.criterionId,
                 requiredSubchecks: params.requiredSubchecks,
                 learnerUtterance: params.learnerUtterance,
+                userDomainBackground: params.userDomainBackground || "general",
               }),
             },
           ],
