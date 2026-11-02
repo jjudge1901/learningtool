@@ -111,8 +111,8 @@ export class LearningStore {
   public transaction<T>(fn: () => T): T {
     const isOuter = this.transactionDepth === 0;
     const savepointName = `sp_${this.transactionDepth}`;
-    this.transactionDepth++;
     this.db.exec(isOuter ? "BEGIN IMMEDIATE;" : `SAVEPOINT ${savepointName};`);
+    this.transactionDepth++;
     try {
       const result = fn();
       this.db.exec(isOuter ? "COMMIT;" : `RELEASE SAVEPOINT ${savepointName};`);

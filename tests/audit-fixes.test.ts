@@ -239,4 +239,16 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
       /if\s*\(!currentVm\.snapshots\s*\|\|\s*currentVm\.snapshots\.length\s*===\s*0\)\s*\{\s*return;\s*\}/
     );
   });
+
+  it("C8: LearningStore.transaction does not corrupt transactionDepth if BEGIN IMMEDIATE throws", () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.store.db.exec("BEGIN IMMEDIATE;");
+    assert.throws(() => svc.store.transaction(() => "should fail"));
+    svc.store.db.exec("ROLLBACK;");
+    assert.equal(
+      (svc.store as unknown as { transactionDepth: number }).transactionDepth,
+      0,
+      "transactionDepth must remain 0 if BEGIN IMMEDIATE throws"
+    );
+  });
 });
