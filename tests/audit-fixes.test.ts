@@ -354,4 +354,12 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
       fs.readFileSync = origReadFileSync;
     }
   });
+
+  it("S4: workspace-service.ts imports SeededGitEnvironment matching seed-git-goal.ts export", () => {
+    const src = fs.readFileSync(
+      new URL("../src/server/workspace-service.ts", import.meta.url),
+      "utf8"
+    );
+    assert.match(src, /type SeededGitEnvironment/);
+  });
 });

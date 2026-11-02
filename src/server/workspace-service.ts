@@ -5,7 +5,7 @@
  * for the 3-Pane Workspace UI (`Slice 1A.2`).
  */
 
-import { seedGitLearningEnvironment, type SeededEnvironment } from "../db/seed-git-goal.ts";
+import { seedGitLearningEnvironment, type SeededGitEnvironment } from "../db/seed-git-goal.ts";
 import { LearningStore, type AssistanceLevel, type CompetencyLevel } from "../db/store.ts";
 import { CompetencyEngine, type CompetencyStateRecord } from "../engine/competency.ts";
 import {
@@ -177,7 +177,7 @@ export interface WorkspaceViewModel {
 
 export class WorkspaceService {
   public store: LearningStore;
-  public seeded: SeededEnvironment;
+  public seeded: SeededGitEnvironment;
   public llm: LLMProvider;
   public competency: CompetencyEngine;
   public router: SyllabusRouter;
