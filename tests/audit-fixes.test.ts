@@ -481,4 +481,18 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
   it("S9: provider.ts exports shared formatChunksToCitations helper used by LLM providers", () => {
     assert.equal(typeof (providerMod as Record<string, unknown>).formatChunksToCitations, "function");
   });
+
+  it("X7: handleWorkspaceHttpRequest redacts internal filesystem paths from HTTP 500 error responses", async () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.getWorkspaceState = () => {
+      throw new Error("Database I/O failure at C:\\Users\\admin\\secret\\learningtool.db");
+    };
+    const res = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1:3000/api/workspace/state", { method: "GET" }),
+      svc
+    );
+    assert.equal(res.status, 500);
+    const body = (await res.json()) as { error: string };
+    assert.equal(body.error.includes("C:\\Users\\admin"), false);
+  });
 });

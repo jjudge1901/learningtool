@@ -146,8 +146,12 @@ export async function handleWorkspaceHttpRequest(
       headers: { "Content-Type": "application/json; charset=utf-8" },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return new Response(JSON.stringify({ error: message }), {
+    const rawMessage = err instanceof Error ? err.message : String(err);
+    const sanitizedMessage = rawMessage.replace(
+      /[A-Za-z]:\\[^\s"']+|\/(?:Users|home|var|etc|app|tmp)\/[^\s"']+/g,
+      "[redacted-path]"
+    );
+    return new Response(JSON.stringify({ error: sanitizedMessage }), {
       status: 500,
       headers: { "Content-Type": "application/json; charset=utf-8" },
     });
