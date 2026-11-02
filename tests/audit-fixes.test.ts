@@ -503,4 +503,13 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     );
     assert.match(src, /AND prerequisite_anomaly_flag != \?/);
   });
+
+  it("P5: detectCycles uses in-place trail push/pop instead of copying trail array on every recursive step", () => {
+    const src = fs.readFileSync(
+      new URL("../src/db/store.ts", import.meta.url),
+      "utf8"
+    );
+    assert.match(src, /trail\.push\(node\)/);
+    assert.match(src, /trail\.pop\(\)/);
+  });
 });

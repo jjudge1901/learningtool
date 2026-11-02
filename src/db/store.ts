@@ -77,9 +77,11 @@ export function detectCycles(edges: DependencyEdge[]): void {
       return;
     }
     state.set(node, "visiting");
+    trail.push(node);
     for (const next of adj.get(node) ?? []) {
-      dfs(next, [...trail, node]);
+      dfs(next, trail);
     }
+    trail.pop();
     state.set(node, "visited");
   }
 
