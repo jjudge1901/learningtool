@@ -3,11 +3,11 @@ project: learningtool
 topic:   artifacts
 type:    index
 status:  active
-version: "04"
+version: "05"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R5
+r_id:    R6
 ---
 
 # Artifact Index — learningtool
@@ -20,12 +20,12 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 
 | Artifact | Type | Status | Version | R## | Summary |
 |---|---|---|---|---|---|
-| `docs/learningtool_artifacts_index.md` | index | active | 04 | R5 | This file — register of project artifacts |
-| `docs/learningtool_handoff.md` | handoff | active | 02 | R5 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
+| `docs/learningtool_artifacts_index.md` | index | active | 05 | R6 | This file — register of project artifacts |
+| `docs/learningtool_handoff.md` | handoff | active | 03 | R6 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
 | `scripts/learningtool_scripts_index.md` | index | active | 02 | R3 | Script inventory (`40_workspace.md` §4) |
 | `docs/learningtool_phase0-benchmark_review.md` | review | active | 01 | R3 | Completed Phase 0 Gemini Notebook Behavioral Benchmark across all 32 items (`A1–A17`, `B1–B9`, `C1–C6`) with observations `0.1–0.48`, §44 traceability, and 6 proposed design refinements |
 | `docs/learningtool_phase0-stimulus_tests.md` | tests | active | 01 | R3 | Deterministic Tier 1–4 Git/GitHub stimulus corpus and 5-run multi-assertion test specification for Phase 0 and V1 acceptance testing |
-| `docs/learningtool_design_plan.md` | plan | active | 02 | R5 | §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` pre-code design plan (approved `active` in `R5`; `Slice 1A.1` engine & 32-assertion test suite verified) |
+| `docs/learningtool_design_plan.md` | plan | active | 02 | R5 | §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` pre-code design plan (approved `active` in `R5`; `Slice 1A.1` engine & `Slice 1A.2` 3-pane workspace verified) |
 
 ---
 
@@ -37,3 +37,4 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 | 02 | 2026-11-01 | antigravity | R3 | Registered `docs/learningtool_phase0-benchmark_review.md` and `docs/learningtool_phase0-stimulus_tests.md` |
 | 03 | 2026-11-01 | antigravity | R4 | Registered `docs/learningtool_design_plan.md` |
 | 04 | 2026-11-01 | antigravity | R5 | Promoted `docs/learningtool_design_plan.md` to `active` (`v02`) and updated handoff to `v02` (`R5`) after verifying `Slice 1A.1` |
+| 05 | 2026-11-01 | antigravity | R6 | Updated `docs/learningtool_handoff.md` (`v03`) after completing and verifying `Slice 1A.2` (responsive 3-pane workspace UI & HTTP API suite) |
