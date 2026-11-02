@@ -1006,6 +1006,15 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       const stateEl = document.getElementById("initial-workspace-state");
       let currentVm = stateEl ? JSON.parse(stateEl.textContent) : null;
 
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
       async function postJson(url, payload) {
         const res = await fetch(url, {
           method: "POST",
@@ -1046,13 +1055,13 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           detourEl.classList.remove("hidden");
           detourEl.innerHTML =
             "<strong>Active Prerequisite Remediation Detour (§6.1 / 0.48):</strong> Paused <code>" +
-            d.pausedCapabilityId +
+            esc(d.pausedCapabilityId) +
             "</code> to remediate blocking prerequisite <code>" +
-            d.blockingConceptId +
+            esc(d.blockingConceptId) +
             "</code> (target: <code>" +
-            d.requiredLevel +
+            esc(d.requiredLevel) +
             "</code>). <div>" +
-            d.returnReason +
+            esc(d.returnReason) +
             "</div>";
         } else {
           detourEl.classList.add("hidden");
@@ -1063,7 +1072,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         if (vm.syllabusRoute.driftAlertActive) {
           driftEl.classList.remove("hidden");
           driftEl.innerHTML =
-            "<strong>Deep-Dive Drift Alert (§17 / 0.43):</strong> " + vm.syllabusRoute.driftAlertMessage;
+            "<strong>Deep-Dive Drift Alert (§17 / 0.43):</strong> " + esc(vm.syllabusRoute.driftAlertMessage);
         } else {
           driftEl.classList.add("hidden");
         }
@@ -1073,11 +1082,11 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           .map(
             (cid, idx) =>
               '<li class="priority-item" data-concept-id="' +
-              cid +
+              esc(cid) +
               '"><span class="priority-rank">#' +
               (idx + 1) +
               "</span><code>" +
-              cid +
+              esc(cid) +
               "</code></li>"
           )
           .join("");
@@ -1106,15 +1115,15 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           .map(
             (obs) =>
               "<li><strong>" +
-              obs.id +
+              esc(obs.id) +
               "</strong> · <code>" +
-              obs.conceptId +
+              esc(obs.conceptId) +
               "</code> → <code>" +
-              obs.observationStatus +
+              esc(obs.observationStatus) +
               "</code> (" +
-              obs.assistanceLevel +
+              esc(obs.assistanceLevel) +
               ")<div>" +
-              obs.evaluatorRationale +
+              esc(obs.evaluatorRationale) +
               "</div></li>"
           )
           .join("");
@@ -1125,17 +1134,17 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           .map(
             (n) =>
               '<li class="saved-note-item"><div><strong>[' +
-              n.noteType +
+              esc(n.noteType) +
               "]</strong> on <code>" +
-              n.sourceChunkId +
+              esc(n.sourceChunkId) +
               '</code> — <a href="' +
-              n.directUrlWithAnchor +
+              esc(n.directUrlWithAnchor) +
               '" target="_blank" rel="noopener noreferrer">' +
-              n.directUrlWithAnchor +
+              esc(n.directUrlWithAnchor) +
               "</a></div><blockquote>" +
-              n.selectionText +
+              esc(n.selectionText) +
               "</blockquote><div>Learner comment: " +
-              n.learnerComment +
+              esc(n.learnerComment) +
               "</div></li>"
           )
           .join("");
@@ -1145,7 +1154,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         const stream = document.getElementById("socratic-dialogue-stream");
         const learnerDiv = document.createElement("div");
         learnerDiv.className = "turn-bubble turn-learner";
-        learnerDiv.innerHTML = "<strong>Learner:</strong> " + utterance;
+        learnerDiv.innerHTML = "<strong>Learner:</strong> " + esc(utterance);
         stream.appendChild(learnerDiv);
 
         const tutorDiv = document.createElement("div");
@@ -1154,32 +1163,32 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           .map(
             (c) =>
               '<a href="' +
-              c.directUrlWithAnchor +
+              esc(c.directUrlWithAnchor) +
               '" class="citation-pill" data-chunk-id="' +
-              c.chunkId +
+              esc(c.chunkId) +
               '">[' +
-              c.sourceTitle +
+              esc(c.sourceTitle) +
               " — " +
-              c.sectionHeading +
+              esc(c.sectionHeading) +
               "]</a>"
           )
           .join("");
         const conflictHtml = turnResult.tutorTurn.surfacedConflictNote
-          ? '<div class="conflict-callout">' + turnResult.tutorTurn.surfacedConflictNote + "</div>"
+          ? '<div class="conflict-callout">' + esc(turnResult.tutorTurn.surfacedConflictNote) + "</div>"
           : "";
 
         tutorDiv.innerHTML =
           "<div><strong>Socratic Tutor (" +
-          turnResult.tutorTurn.socraticStage +
+          esc(turnResult.tutorTurn.socraticStage) +
           " · status=" +
-          turnResult.evaluation.observationStatus +
+          esc(turnResult.evaluation.observationStatus) +
           " · assistance=" +
-          turnResult.effectiveAssistanceLevel +
+          esc(turnResult.effectiveAssistanceLevel) +
           " · newLevel=" +
-          turnResult.competencyState.currentLevel +
+          esc(turnResult.competencyState.currentLevel) +
           "):</strong></div>" +
           "<p>" +
-          turnResult.tutorTurn.tutorMessage +
+          esc(turnResult.tutorTurn.tutorMessage) +
           "</p>" +
           conflictHtml +
           "<div>" +

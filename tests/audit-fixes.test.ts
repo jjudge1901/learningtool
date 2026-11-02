@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { handleWorkspaceHttpRequest } from "../src/server/app-server.ts";
 import { WorkspaceService } from "../src/server/workspace-service.ts";
+import { renderWorkspaceHtml } from "../src/ui/workspace-renderer.ts";
 
 describe("Audit Fixes Verification Suite (/fix_code all)", () => {
   it("C1: createRelatedGoalWithKnowledgeReuse initializes learning_engagement_state so updateWorkspacePace succeeds", () => {
@@ -145,5 +146,17 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
       false,
       "CAP-SAFE-HISTORY must remain prerequisiteReady=false while blocking prerequisite capability CAP-BRANCH-MERGE is unverified"
     );
+  });
+
+  it("X1: client-side DOM updates in renderWorkspaceHtml escape dynamic strings before innerHTML interpolation", () => {
+    const svc = new WorkspaceService(":memory:");
+    const html = renderWorkspaceHtml(svc.getWorkspaceState());
+    assert.match(html, /function esc\(/);
+    assert.match(html, /esc\(utterance\)/);
+    assert.match(html, /esc\(turnResult\.tutorTurn\.tutorMessage\)/);
+    assert.match(html, /esc\(n\.selectionText\)/);
+    assert.match(html, /esc\(n\.learnerComment\)/);
+    assert.match(html, /esc\(obs\.evaluatorRationale\)/);
+    assert.match(html, /esc\(vm\.syllabusRoute\.driftAlertMessage\)/);
   });
 });
