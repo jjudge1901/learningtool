@@ -294,4 +294,28 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.ok(capturedSignal instanceof AbortSignal, "Expected AbortSignal timeout on fetchFn");
     assert.equal(res.observationStatus, "partial");
   });
+
+  it("C10: SourceAcquisitionPipeline preserves Tier 3 conflictNote across pending_learner -> approved and avoids sourceId PK collision", () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.discoverWorkspaceSources({ domainQuery: "python" });
+    svc.reviewWorkspaceSource({
+      sourceId: "SRC-T3-PY-PACKAGING-BLOG",
+      decision: "approved",
+    });
+    const state = svc.getWorkspaceState();
+    const blogChunk = state.sourceChunks.find(
+      (c) => c.sourceId === "SRC-T3-PY-PACKAGING-BLOG"
+    );
+    assert.match(blogChunk?.conflictNote ?? "", /§21 Note: Official Python docs/);
+
+    // Uploading a different document with an already-used sourceId should not throw UNIQUE constraint failed
+    const secondUpload = svc.uploadWorkspaceSource({
+      sourceId: "SRC-T3-PY-PACKAGING-BLOG",
+      title: "Different Content With Same Requested ID",
+      publisher: "Tester",
+      trustTier: 4,
+      rawText: "# Completely Different Text\nShould not collide on PK.",
+    });
+    assert.notEqual(secondUpload.ingestedSource.sourceId, "SRC-T3-PY-PACKAGING-BLOG");
+  });
 });

@@ -122,6 +122,7 @@ export function normalizeVoiceTranscript(rawTranscript: string): string {
 
 export class SourceAcquisitionPipeline {
   private readonly store: LearningStore;
+  private readonly pendingConflictNotes = new Map<string, string>();
 
   constructor(store: LearningStore) {
     this.store = store;
@@ -187,7 +188,23 @@ export class SourceAcquisitionPipeline {
             ? "pending_learner"
             : "approved";
 
-      const sourceId = existing?.id ?? input.sourceId ?? `SRC-UP-${contentHash.slice(0, 8).toUpperCase()}`;
+      let sourceId =
+        existing?.id ??
+        input.sourceId ??
+        `SRC-UP-${contentHash.slice(0, 8).toUpperCase()}`;
+
+      if (!existing && input.sourceId) {
+        const idCollision = this.store.db
+          .prepare(`SELECT id FROM sources WHERE id = ?`)
+          .get(input.sourceId) as { id: string } | undefined;
+        if (idCollision) {
+          sourceId = `${input.sourceId}-${contentHash.slice(0, 6).toUpperCase()}`;
+        }
+      }
+
+      if (input.conflictNote) {
+        this.pendingConflictNotes.set(sourceId, input.conflictNote);
+      }
 
       if (!existing) {
         this.store.db
@@ -303,13 +320,15 @@ export class SourceAcquisitionPipeline {
         .run(params.decision, params.sourceId);
 
       if (params.decision === "approved") {
+        const preservedConflict =
+          params.conflictNote ?? this.pendingConflictNotes.get(params.sourceId) ?? "";
         this.store.db
           .prepare(
             `INSERT OR REPLACE INTO source_set_members
               (source_set_id, source_id, context_role, conflict_note)
              VALUES (?, ?, 'industry_practice', ?)`
           )
-          .run(params.sourceSetId, params.sourceId, params.conflictNote ?? "");
+          .run(params.sourceSetId, params.sourceId, preservedConflict);
       } else {
         this.store.db
           .prepare(
