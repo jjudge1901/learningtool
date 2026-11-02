@@ -1376,10 +1376,10 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       });
 
       document.getElementById("btn-rollback-snapshot").addEventListener("click", async () => {
-        const latestVer =
-          currentVm.snapshots && currentVm.snapshots.length > 0
-            ? currentVm.snapshots[0].snapshotVersion
-            : 1;
+        if (!currentVm.snapshots || currentVm.snapshots.length === 0) {
+          return;
+        }
+        const latestVer = currentVm.snapshots[0].snapshotVersion;
         const data = await postJson("/api/workspace/rollback", {
           goalId: currentVm.activeGoal.id,
           snapshotVersion: latestVer,

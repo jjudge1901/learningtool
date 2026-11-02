@@ -230,4 +230,13 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     });
     assert.equal(second.creationResult.goalId, "GOAL-PY-B");
   });
+
+  it("C7: renderWorkspaceHtml guards #btn-rollback-snapshot when currentVm.snapshots is empty", () => {
+    const svc = new WorkspaceService(":memory:");
+    const html = renderWorkspaceHtml(svc.getWorkspaceState());
+    assert.match(
+      html,
+      /if\s*\(!currentVm\.snapshots\s*\|\|\s*currentVm\.snapshots\.length\s*===\s*0\)\s*\{\s*return;\s*\}/
+    );
+  });
 });
