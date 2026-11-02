@@ -454,4 +454,20 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     const json = (await res.json()) as { ingestedSource: { trustTier: number } };
     assert.equal(json.ingestedSource.trustTier, 4);
   });
+
+  it("C11: WorkspaceService.nextId skips candidate IDs that already exist in the database", () => {
+    const svc = new WorkspaceService(":memory:");
+    // Explicitly occupy ACT-002 (which nextId('ACT') would otherwise generate first)
+    svc.startWorkspaceActivity({
+      activityEventId: "ACT-002",
+      activityScope: "concept_exercise",
+      targetCriterionIds: ["CRIT-BRANCH-ISOLATION"],
+    });
+    // Now call startWorkspaceActivity without an explicit ID; it must skip ACT-002 and succeed
+    const nextAct = svc.startWorkspaceActivity({
+      activityScope: "concept_exercise",
+      targetCriterionIds: ["CRIT-BRANCH-ISOLATION"],
+    });
+    assert.notEqual(nextAct.activity.activityEventId, "ACT-002");
+  });
 });

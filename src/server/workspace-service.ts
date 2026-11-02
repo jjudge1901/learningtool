@@ -213,7 +213,22 @@ export class WorkspaceService {
   }
 
   private nextId(prefix: string): string {
-    return `${prefix}-${String(this.counter++).padStart(3, "0")}`;
+    while (true) {
+      const candidate = `${prefix}-${String(this.counter++).padStart(3, "0")}`;
+      const taken = this.store.db
+        .prepare(
+          `SELECT 1 FROM activity_events WHERE id = ?
+            UNION ALL SELECT 1 FROM evidence_observations WHERE id = ?
+            UNION ALL SELECT 1 FROM learner_highlights_notes WHERE id = ?
+            UNION ALL SELECT 1 FROM learner_state_snapshots WHERE id = ?
+            UNION ALL SELECT 1 FROM learning_goals WHERE id = ?
+            LIMIT 1`
+        )
+        .get(candidate, candidate, candidate, candidate, candidate);
+      if (!taken) {
+        return candidate;
+      }
+    }
   }
 
   private resolveGoalId(requestedGoalId?: string): string {
