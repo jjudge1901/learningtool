@@ -220,18 +220,29 @@ export class SocraticTutorEngine {
   }> {
     const actRow = this.store.db
       .prepare(`SELECT current_assistance_level, source_set_id FROM activity_events WHERE id = ?`)
-      .get(params.activityEventId) as {
-      current_assistance_level: AssistanceLevel;
-      source_set_id: string;
-    };
+      .get(params.activityEventId) as
+      | {
+          current_assistance_level: AssistanceLevel;
+          source_set_id: string;
+        }
+      | undefined;
+    if (!actRow) {
+      throw new Error(`Activity event not found: ${params.activityEventId}`);
+    }
 
     const critRow = this.store.db
       .prepare(`SELECT binary_subchecks_json FROM demonstration_criteria WHERE id = ?`)
-      .get(params.criterionId) as { binary_subchecks_json: string };
+      .get(params.criterionId) as { binary_subchecks_json: string } | undefined;
+    if (!critRow) {
+      throw new Error(`Demonstration criterion not found: ${params.criterionId}`);
+    }
 
     const userRow = this.store.db
       .prepare(`SELECT domain_background_notes FROM users WHERE id = ?`)
-      .get(params.userId) as { domain_background_notes: string };
+      .get(params.userId) as { domain_background_notes: string } | undefined;
+    if (!userRow) {
+      throw new Error(`User not found: ${params.userId}`);
+    }
 
     const requiredSubchecks = JSON.parse(critRow.binary_subchecks_json) as string[];
 
@@ -470,15 +481,20 @@ export class SocraticTutorEngine {
            JOIN sources s ON s.id = sc.source_id
           WHERE sc.id = ?`
       )
-      .get(params.sourceChunkId) as {
-      chunkId: string;
-      sourceTitle: string;
-      publisher: string;
-      trustTier: number;
-      canonicalUrl: string;
-      sectionHeading: string;
-      anchorSlug: string;
-    };
+      .get(params.sourceChunkId) as
+      | {
+          chunkId: string;
+          sourceTitle: string;
+          publisher: string;
+          trustTier: number;
+          canonicalUrl: string;
+          sectionHeading: string;
+          anchorSlug: string;
+        }
+      | undefined;
+    if (!chunk) {
+      throw new Error(`Source chunk not found: ${params.sourceChunkId}`);
+    }
 
     return {
       noteId: params.id,

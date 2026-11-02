@@ -37,4 +37,21 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     );
     assert.equal(nullRes.status, 200);
   });
+
+  it("C3: unguarded .get(...) queries throw descriptive domain Errors instead of TypeError on unknown IDs", async () => {
+    const svc = new WorkspaceService(":memory:");
+    assert.throws(
+      () => svc.router.getRoute("GOAL-NONEXISTENT"),
+      /Living syllabus route not found for goal: GOAL-NONEXISTENT/
+    );
+    await assert.rejects(
+      () =>
+        svc.submitWorkspaceTurn({
+          conceptId: "CON-BRANCH-ISOLATION",
+          criterionId: "CRIT-NONEXISTENT",
+          learnerUtterance: "test",
+        }),
+      /Demonstration criterion not found: CRIT-NONEXISTENT/
+    );
+  });
 });

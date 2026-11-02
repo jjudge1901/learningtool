@@ -255,7 +255,10 @@ export class SyllabusRouter {
     return this.store.transaction(() => {
       const goalRow = this.store.db
         .prepare(`SELECT planned_session_minutes FROM learning_goals WHERE id = ?`)
-        .get(params.goalId) as { planned_session_minutes: number };
+        .get(params.goalId) as { planned_session_minutes: number } | undefined;
+      if (!goalRow) {
+        throw new Error(`Learning goal not found: ${params.goalId}`);
+      }
 
       const route = this.getRoute(params.goalId);
       const branches = [...route.deepDiveBranches, { topic: params.topic, minutesSpent: params.minutesSpent }];
@@ -553,18 +556,24 @@ export class SyllabusRouter {
   public getRoute(goalId: string): SyllabusRouteState {
     const row = this.store.db
       .prepare(`SELECT * FROM living_syllabus_routes WHERE goal_id = ?`)
-      .get(goalId) as {
-      goal_id: string;
-      route_version: number;
-      active_node_type: "concept" | "capability";
-      active_node_id: string;
-      top_priorities_json: string;
-      capability_path_json: string;
-      active_remediation_detour_json: string | null;
-      deep_dive_branches_json: string;
-      drift_alert_active: number;
-      drift_alert_message: string;
-    };
+      .get(goalId) as
+      | {
+          goal_id: string;
+          route_version: number;
+          active_node_type: "concept" | "capability";
+          active_node_id: string;
+          top_priorities_json: string;
+          capability_path_json: string;
+          active_remediation_detour_json: string | null;
+          deep_dive_branches_json: string;
+          drift_alert_active: number;
+          drift_alert_message: string;
+        }
+      | undefined;
+
+    if (!row) {
+      throw new Error(`Living syllabus route not found for goal: ${goalId}`);
+    }
 
     return {
       goalId: row.goal_id,
