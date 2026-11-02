@@ -219,6 +219,7 @@ export class GeminiLLMProvider implements LLMProvider {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000),
       });
 
       if (!response.ok) {
@@ -249,10 +250,23 @@ export class GeminiLLMProvider implements LLMProvider {
         normalizedSubchecks[sc] = Boolean(parsed.subcheckResults?.[sc]);
       }
 
+      const validStatuses = new Set(["demonstrated", "partial", "contradicted", "untested"]);
+      const vals = Object.values(normalizedSubchecks);
+      const fallbackStatus: SubcheckEvaluationResult["observationStatus"] =
+        vals.length > 0 && vals.every(Boolean)
+          ? "demonstrated"
+          : vals.some(Boolean)
+            ? "partial"
+            : "contradicted";
+      const validObservationStatus: SubcheckEvaluationResult["observationStatus"] =
+        validStatuses.has(parsed.observationStatus)
+          ? parsed.observationStatus
+          : fallbackStatus;
+
       return {
         criterionId: params.criterionId,
         subcheckResults: normalizedSubchecks,
-        observationStatus: parsed.observationStatus,
+        observationStatus: validObservationStatus,
         misconceptionTag: parsed.misconceptionTag ?? "",
         blockingPrerequisiteConceptId: parsed.blockingPrerequisiteConceptId ?? null,
         rationale: parsed.rationale ?? "Evaluated by gemini-2.5-pro structured rubric schema.",
@@ -279,6 +293,7 @@ export class GeminiLLMProvider implements LLMProvider {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000),
       });
 
       if (!response.ok) {

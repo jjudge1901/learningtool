@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { GeminiLLMProvider } from "../src/lib/llm/gemini-provider.ts";
 import { handleWorkspaceHttpRequest } from "../src/server/app-server.ts";
 import { WorkspaceService } from "../src/server/workspace-service.ts";
 import { renderWorkspaceHtml } from "../src/ui/workspace-renderer.ts";
@@ -250,5 +251,47 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
       0,
       "transactionDepth must remain 0 if BEGIN IMMEDIATE throws"
     );
+  });
+
+  it("C9: GeminiLLMProvider attaches AbortSignal timeout to fetchFn and runtime-validates observationStatus enum", async () => {
+    let capturedSignal: AbortSignal | null | undefined;
+    const provider = new GeminiLLMProvider({
+      apiKey: "test-key",
+      fallbackToDeterministic: false,
+      fetchFn: async (_url, init) => {
+        capturedSignal = init?.signal;
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        subcheckResults: { sc1: true, sc2: false },
+                        observationStatus: "hallucinated_status",
+                        misconceptionTag: "",
+                        blockingPrerequisiteConceptId: null,
+                        rationale: "Partial",
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      },
+    });
+
+    const res = await provider.evaluateCriterionAttempt({
+      criterionId: "CRIT-TEST",
+      requiredSubchecks: ["sc1", "sc2"],
+      learnerUtterance: "test",
+      userDomainBackground: "",
+    });
+    assert.ok(capturedSignal instanceof AbortSignal, "Expected AbortSignal timeout on fetchFn");
+    assert.equal(res.observationStatus, "partial");
   });
 });
