@@ -1,0 +1,10 @@
+{
+  "name": "learningtool",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Adaptive, evidence-grounded learning platform (v2.3 spec — Slice 1A.1 Core Engine)",
+  "scripts": {
+    "test": "node --test tests/phase0-regression.test.ts"
+  }
+}
