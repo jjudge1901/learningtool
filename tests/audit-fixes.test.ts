@@ -185,4 +185,31 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
       /Google Search redirect URLs are prohibited/
     );
   });
+
+  it("X3: GET /api/workspace/[action] allows only read-only 'state' and returns HTTP 405 for state-mutating actions", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const getStateRes = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1:3000/api/workspace/state?goalId=GOAL-GIT-PR-01", {
+        method: "GET",
+      }),
+      svc
+    );
+    assert.equal(getStateRes.status, 200);
+
+    const getRollbackRes = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1:3000/api/workspace/rollback", {
+        method: "GET",
+      }),
+      svc
+    );
+    assert.equal(getRollbackRes.status, 405);
+
+    const getTurnRes = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1:3000/api/workspace/turn", {
+        method: "GET",
+      }),
+      svc
+    );
+    assert.equal(getTurnRes.status, 405);
+  });
 });

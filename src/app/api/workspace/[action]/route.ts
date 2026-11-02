@@ -232,6 +232,20 @@ export async function GET(
   context: { params: Promise<{ action: string }> | { action: string } }
 ): Promise<Response> {
   const { action } = await Promise.resolve(context.params);
+  if (action !== "state") {
+    return new Response(
+      JSON.stringify({
+        error: "Method Not Allowed: state-mutating workspace actions require POST.",
+      }),
+      {
+        status: 405,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          Allow: "POST",
+        },
+      }
+    );
+  }
   const url = new URL(request.url);
   const goalId = url.searchParams.get("goalId") ?? undefined;
   const { status, payload } = await dispatchWorkspaceAction(action, { goalId });

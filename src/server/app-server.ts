@@ -101,8 +101,21 @@ export async function handleWorkspaceHttpRequest(
               ? (parsed as Record<string, unknown>)
               : {};
         }
-      } else {
+      } else if (request.method === "GET" && action === "state") {
         body = { goalId: url.searchParams.get("goalId") ?? undefined };
+      } else {
+        return new Response(
+          JSON.stringify({
+            error: "Method Not Allowed: state-mutating workspace actions require POST.",
+          }),
+          {
+            status: 405,
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              Allow: "POST",
+            },
+          }
+        );
       }
       const { status, payload } = await dispatchWorkspaceAction(action, body, service);
       return new Response(JSON.stringify(payload), {
