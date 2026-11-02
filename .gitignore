@@ -1,0 +1,18 @@
+# Scratch backups & prototypes (keep folder via .gitkeep)
+scratch/*
+!scratch/.gitkeep
+*.backup
+*.bak
+
+# Secrets & credentials (10_execution.md §5)
+.env
+.env.*
+*.pem
+*.key
+
+# Runtime & OS
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+Thumbs.db
