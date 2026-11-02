@@ -326,17 +326,19 @@ export class SyllabusRouter {
 
       const cur = this.store.db
         .prepare(`SELECT * FROM learning_engagement_state WHERE user_id = ? AND goal_id = ?`)
-        .get(params.userId, params.goalId) as {
-        planned_sessions: number;
-        actual_sessions: number;
-        typical_duration_minutes: number;
-        consecutive_deferrals: number;
-        days_since_last_session: number;
-      };
+        .get(params.userId, params.goalId) as
+        | {
+            planned_sessions: number;
+            actual_sessions: number;
+            typical_duration_minutes: number;
+            consecutive_deferrals: number;
+            days_since_last_session: number;
+          }
+        | undefined;
 
-      const daysAway = params.daysSinceLastSession ?? cur.days_since_last_session;
-      const deferrals = params.consecutiveDeferrals ?? cur.consecutive_deferrals;
-      const duration = params.newPlannedSessionMinutes ?? cur.typical_duration_minutes;
+      const daysAway = params.daysSinceLastSession ?? cur?.days_since_last_session ?? 0;
+      const deferrals = params.consecutiveDeferrals ?? cur?.consecutive_deferrals ?? 0;
+      const duration = params.newPlannedSessionMinutes ?? cur?.typical_duration_minutes ?? 25;
 
       const retentionDue = daysAway >= 7;
       const reviewReasons: string[] = [];
@@ -354,25 +356,27 @@ export class SyllabusRouter {
 
       this.store.db
         .prepare(
-          `UPDATE learning_engagement_state
-              SET typical_duration_minutes = ?,
-                  days_since_last_session = ?,
-                  consecutive_deferrals = ?,
-                  retention_verification_due = ?,
-                  goal_review_recommended = ?,
-                  goal_review_reasons_json = ?,
-                  plan_version = plan_version + 1
-            WHERE user_id = ? AND goal_id = ?`
+          `INSERT INTO learning_engagement_state
+            (user_id, goal_id, plan_version, window_days, planned_sessions, actual_sessions, typical_duration_minutes, abandoned_count, consecutive_deferrals, days_since_last_session, retention_verification_due, goal_review_recommended, goal_review_reasons_json)
+           VALUES (?, ?, 1, 14, 6, 0, ?, 0, ?, ?, ?, ?, ?)
+           ON CONFLICT(user_id, goal_id) DO UPDATE SET
+             typical_duration_minutes = excluded.typical_duration_minutes,
+             days_since_last_session = excluded.days_since_last_session,
+             consecutive_deferrals = excluded.consecutive_deferrals,
+             retention_verification_due = excluded.retention_verification_due,
+             goal_review_recommended = excluded.goal_review_recommended,
+             goal_review_reasons_json = excluded.goal_review_reasons_json,
+             plan_version = learning_engagement_state.plan_version + 1`
         )
         .run(
+          params.userId,
+          params.goalId,
           duration,
-          daysAway,
           deferrals,
+          daysAway,
           retentionDue ? 1 : 0,
           goalReviewRecommended ? 1 : 0,
-          JSON.stringify(reviewReasons),
-          params.userId,
-          params.goalId
+          JSON.stringify(reviewReasons)
         );
 
       const route = this.recalculateRoute({
@@ -501,6 +505,14 @@ export class SyllabusRouter {
           remainingVerificationConceptIds.push(cid);
         }
       }
+
+      this.store.db
+        .prepare(
+          `INSERT INTO learning_engagement_state
+            (user_id, goal_id, plan_version, window_days, planned_sessions, actual_sessions, typical_duration_minutes, abandoned_count, consecutive_deferrals, days_since_last_session, retention_verification_due, goal_review_recommended, goal_review_reasons_json)
+           VALUES (?, ?, 1, 14, 3, 0, 25, 0, 0, 0, 0, 0, '[]')`
+        )
+        .run(params.userId, params.newGoalId);
 
       this.store.db
         .prepare(
