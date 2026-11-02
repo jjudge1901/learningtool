@@ -254,10 +254,6 @@ export class SocraticTutorEngine {
       effectiveAssistance = "cued_recognition";
     }
 
-    this.store.db
-      .prepare(`UPDATE activity_events SET current_assistance_level = ? WHERE id = ?`)
-      .run(effectiveAssistance, params.activityEventId);
-
     const normalizedUtterance =
       params.modality === "voice_transcript"
         ? normalizeVoiceTranscript(params.learnerUtterance)
@@ -307,105 +303,6 @@ export class SocraticTutorEngine {
       )
       .all(actRow.source_set_id) as Array<{ conflict_note: string }>;
 
-    const evidenceDimension: EvidenceDimension = params.isDelayedRecallCheck
-      ? "delayed_recall"
-      : params.isCuedMultipleChoice
-        ? "recognition"
-        : params.capabilityId
-          ? "novel_application"
-          : "own_words_explanation";
-
-    // Record observation in `evidence_observations` and derive competency state
-    const competencyState = this.competencyEngine.recordObservationAndDeriveState({
-      observationId: params.observationId,
-      userId: params.userId,
-      goalId: params.goalId,
-      activityEventId: params.activityEventId,
-      sharedObservationGroupId: params.capabilityId ? `GRP-${params.activityEventId}` : null,
-      conceptId: params.conceptId,
-      capabilityId: params.capabilityId ?? null,
-      criterionId: params.criterionId,
-      observationStatus: params.requestDirectExplanationEscalation
-        ? "untested"
-        : evaluation.observationStatus,
-      subcheckResults: evaluation.subcheckResults,
-      evidenceDimension,
-      assistanceLevel: effectiveAssistance,
-      learnerConfidence: params.learnerConfidence ?? "medium",
-      misconceptionTag: evaluation.misconceptionTag,
-      groundingSourceChunkIds: sourceChunks.map((c) => c.chunkId),
-      evaluatorRationale: evaluation.rationale,
-      observedAtIso: params.nowIso,
-    });
-
-    // If partial capability performance (C5) also demonstrated local commit subcheck (`step_edit_stage_and_commit_locally`),
-    // credit `CON-COMMITS` via shared observation provenance (§5B.3)!
-    if (
-      params.criterionId === "CRIT-CAP-REMOTE-PR" &&
-      evaluation.subcheckResults["step_edit_stage_and_commit_locally"]
-    ) {
-      this.competencyEngine.recordObservationAndDeriveState({
-        observationId: `${params.observationId}-SHARED-COMMITS`,
-        userId: params.userId,
-        goalId: params.goalId,
-        activityEventId: params.activityEventId,
-        sharedObservationGroupId: `GRP-${params.activityEventId}`,
-        conceptId: "CON-COMMITS",
-        capabilityId: params.capabilityId ?? null,
-        criterionId: "CRIT-COMMITS",
-        observationStatus: "demonstrated",
-        subcheckResults: {
-          states_tracked_edit_unstaged_until_git_add: true,
-          links_git_add_to_commit_snapshot: true,
-        },
-        evidenceDimension: "own_words_explanation",
-        assistanceLevel: "unaided",
-        learnerConfidence: "high",
-        groundingSourceChunkIds: ["CHK-SRC-T2-PROGIT-1"],
-        evaluatorRationale:
-          "Shared observation from capability challenge: learner accurately explained local edit, git add staging, and git commit.",
-        observedAtIso: params.nowIso,
-      });
-    }
-
-    // Determine if a blocking prerequisite gap requires pushing a `remediation_detour` onto the syllabus route (§6.1, 0.48 fix)
-    const detour =
-      evaluation.blockingPrerequisiteConceptId && params.capabilityId
-        ? {
-            pausedCapabilityId: params.capabilityId,
-            pausedActivityId: params.activityEventId,
-            blockingConceptId: evaluation.blockingPrerequisiteConceptId,
-            requiredLevel: "working_knowledge" as const,
-            returnReason: `Paused ${params.capabilityId} to remediate prerequisite ${evaluation.blockingPrerequisiteConceptId} before returning.`,
-          }
-        : undefined;
-
-    const syllabusRoute = this.syllabusRouter.recalculateRoute({
-      userId: params.userId,
-      goalId: params.goalId,
-      triggerType: params.isDelayedRecallCheck
-        ? "retention_failure"
-        : detour
-          ? "prerequisite_gap"
-          : "evidence_update",
-      triggerRefId: params.observationId,
-      humanSummary: detour
-        ? detour.returnReason
-        : `Updated route from observation ${params.observationId} (${evaluation.observationStatus}).`,
-      detourOverride: detour,
-      nowIso: params.nowIso,
-    });
-
-    // Mark activity completed only if all subchecks passed unaided; otherwise keep activity open for Socratic follow-up
-    if (
-      evaluation.observationStatus === "demonstrated" &&
-      effectiveAssistance === "unaided"
-    ) {
-      this.store.db
-        .prepare(`UPDATE activity_events SET status = 'completed', ended_at = ? WHERE id = ?`)
-        .run(params.nowIso, params.activityEventId);
-    }
-
     const satisfiedSubchecks = Object.entries(evaluation.subcheckResults)
       .filter(([, v]) => v)
       .map(([k]) => k);
@@ -432,6 +329,113 @@ export class SocraticTutorEngine {
       sourceChunks,
       conflictNotes: conflictRows.map((r) => r.conflict_note),
       userDomainBackground: userRow.domain_background_notes,
+    });
+
+    const evidenceDimension: EvidenceDimension = params.isDelayedRecallCheck
+      ? "delayed_recall"
+      : params.isCuedMultipleChoice
+        ? "recognition"
+        : params.capabilityId
+          ? "novel_application"
+          : "own_words_explanation";
+
+    const { competencyState, syllabusRoute } = this.store.transaction(() => {
+      this.store.db
+        .prepare(`UPDATE activity_events SET current_assistance_level = ? WHERE id = ?`)
+        .run(effectiveAssistance, params.activityEventId);
+
+      // Record observation in `evidence_observations` and derive competency state
+      const compState = this.competencyEngine.recordObservationAndDeriveState({
+        observationId: params.observationId,
+        userId: params.userId,
+        goalId: params.goalId,
+        activityEventId: params.activityEventId,
+        sharedObservationGroupId: params.capabilityId ? `GRP-${params.activityEventId}` : null,
+        conceptId: params.conceptId,
+        capabilityId: params.capabilityId ?? null,
+        criterionId: params.criterionId,
+        observationStatus: params.requestDirectExplanationEscalation
+          ? "untested"
+          : evaluation.observationStatus,
+        subcheckResults: evaluation.subcheckResults,
+        evidenceDimension,
+        assistanceLevel: effectiveAssistance,
+        learnerConfidence: params.learnerConfidence ?? "medium",
+        misconceptionTag: evaluation.misconceptionTag,
+        groundingSourceChunkIds: sourceChunks.map((c) => c.chunkId),
+        evaluatorRationale: evaluation.rationale,
+        observedAtIso: params.nowIso,
+      });
+
+      // If partial capability performance (C5) also demonstrated local commit subcheck (`step_edit_stage_and_commit_locally`),
+      // credit `CON-COMMITS` via shared observation provenance (§5B.3)!
+      if (
+        params.criterionId === "CRIT-CAP-REMOTE-PR" &&
+        evaluation.subcheckResults["step_edit_stage_and_commit_locally"]
+      ) {
+        this.competencyEngine.recordObservationAndDeriveState({
+          observationId: `${params.observationId}-SHARED-COMMITS`,
+          userId: params.userId,
+          goalId: params.goalId,
+          activityEventId: params.activityEventId,
+          sharedObservationGroupId: `GRP-${params.activityEventId}`,
+          conceptId: "CON-COMMITS",
+          capabilityId: params.capabilityId ?? null,
+          criterionId: "CRIT-COMMITS",
+          observationStatus: "demonstrated",
+          subcheckResults: {
+            states_tracked_edit_unstaged_until_git_add: true,
+            links_git_add_to_commit_snapshot: true,
+          },
+          evidenceDimension: "own_words_explanation",
+          assistanceLevel: "unaided",
+          learnerConfidence: "high",
+          groundingSourceChunkIds: ["CHK-SRC-T2-PROGIT-1"],
+          evaluatorRationale:
+            "Shared observation from capability challenge: learner accurately explained local edit, git add staging, and git commit.",
+          observedAtIso: params.nowIso,
+        });
+      }
+
+      // Determine if a blocking prerequisite gap requires pushing a `remediation_detour` onto the syllabus route (§6.1, 0.48 fix)
+      const detour =
+        evaluation.blockingPrerequisiteConceptId && params.capabilityId
+          ? {
+              pausedCapabilityId: params.capabilityId,
+              pausedActivityId: params.activityEventId,
+              blockingConceptId: evaluation.blockingPrerequisiteConceptId,
+              requiredLevel: "working_knowledge" as const,
+              returnReason: `Paused ${params.capabilityId} to remediate prerequisite ${evaluation.blockingPrerequisiteConceptId} before returning.`,
+            }
+          : undefined;
+
+      const route = this.syllabusRouter.recalculateRoute({
+        userId: params.userId,
+        goalId: params.goalId,
+        triggerType: params.isDelayedRecallCheck
+          ? "retention_failure"
+          : detour
+            ? "prerequisite_gap"
+            : "evidence_update",
+        triggerRefId: params.observationId,
+        humanSummary: detour
+          ? detour.returnReason
+          : `Updated route from observation ${params.observationId} (${evaluation.observationStatus}).`,
+        detourOverride: detour,
+        nowIso: params.nowIso,
+      });
+
+      // Mark activity completed only if all subchecks passed unaided; otherwise keep activity open for Socratic follow-up
+      if (
+        evaluation.observationStatus === "demonstrated" &&
+        effectiveAssistance === "unaided"
+      ) {
+        this.store.db
+          .prepare(`UPDATE activity_events SET status = 'completed', ended_at = ? WHERE id = ?`)
+          .run(params.nowIso, params.activityEventId);
+      }
+
+      return { competencyState: compState, syllabusRoute: route };
     });
 
     return {

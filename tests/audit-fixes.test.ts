@@ -54,4 +54,43 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
       /Demonstration criterion not found: CRIT-NONEXISTENT/
     );
   });
+
+  it("C4: submitLearnerTurn does not commit partial DB state if generateSocraticTurn throws", async () => {
+    const failingTurnLlm = {
+      async evaluateCriterionAttempt() {
+        return {
+          criterionId: "CRIT-BRANCH-ISOLATION",
+          subcheckResults: {
+            states_offshoot_or_feature_purpose: true,
+            states_mainline_isolation_non_impact: true,
+          },
+          observationStatus: "demonstrated" as const,
+          misconceptionTag: "",
+          blockingPrerequisiteConceptId: null,
+          rationale: "Passed",
+        };
+      },
+      async generateSocraticTurn(): Promise<never> {
+        throw new Error("Simulated LLM Socratic turn failure");
+      },
+    };
+    const svc = new WorkspaceService(":memory:", failingTurnLlm);
+    const act = svc.startWorkspaceActivity({
+      activityScope: "concept_exercise",
+      targetCriterionIds: ["CRIT-BRANCH-ISOLATION"],
+    });
+    await assert.rejects(
+      () =>
+        svc.submitWorkspaceTurn({
+          activityEventId: act.activity.activityEventId,
+          conceptId: "CON-BRANCH-ISOLATION",
+          criterionId: "CRIT-BRANCH-ISOLATION",
+          learnerUtterance: "A branch isolates feature work without affecting main.",
+        }),
+      /Simulated LLM Socratic turn failure/
+    );
+    const afterState = svc.getWorkspaceState();
+    assert.equal(afterState.recentObservations.length, 0);
+    assert.equal(afterState.syllabusRoute.routeVersion, 1);
+  });
 });
