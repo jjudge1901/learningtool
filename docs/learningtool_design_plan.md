@@ -27,7 +27,8 @@ r_id:    R13
 - **Scale:**
   - **Now:** 1 primary user + 5–20 UAT testers (<1 GB data, ~50–200 study sessions/month).
   - **In 1 Year:** <100 users, <10 GB of source documents, <2,000 sessions/month.
-  - **Confirmed Year-1 Concurrency & File Ceiling (`R13`):** Peak concurrent active study sessions at Year-1 scale is <=15 concurrent users, and individual uploaded reference manuals (e.g., PMBOK, Q-SYS, CTS-D PDFs) are <=100 MB per file.
+  - `[ASSUMPTION]` Peak concurrent active study sessions at Year-1 scale is <=15 concurrent users, and individual uploaded reference manuals (e.g., PMBOK, Q-SYS, CTS-D PDFs) are <=100 MB per file.
+    - **Owner Resolution (`R13`):** Confirmed by owner (`<=15` concurrent active study sessions and `<=100 MB` max manual upload size; marker retained in-file per `AGENTS.core.md` `N5`, which states only the user deletes `[ASSUMPTION]` markers while the agent records the resolution beneath).
 
 ---
 
