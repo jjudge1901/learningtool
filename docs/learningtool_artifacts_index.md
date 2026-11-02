@@ -3,11 +3,11 @@ project: learningtool
 topic:   artifacts
 type:    index
 status:  active
-version: "11"
+version: "12"
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-02
 tool:    antigravity
-r_id:    R17
+r_id:    R22
 ---
 
 # Artifact Index — learningtool
@@ -20,14 +20,14 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 
 | Artifact | Type | Status | Version | R## | Summary |
 |---|---|---|---|---|---|
-| `docs/learningtool_artifacts_index.md` | index | active | 11 | R17 | This file — register of project artifacts |
-| `docs/learningtool_handoff.md` | handoff | active | 08 | R13 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
+| `docs/learningtool_artifacts_index.md` | index | active | 12 | R22 | This file — register of project artifacts |
+| `docs/learningtool_handoff.md` | handoff | active | 09 | R22 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
 | `scripts/learningtool_scripts_index.md` | index | active | 03 | R8 | Script inventory (`40_workspace.md` §4) |
 | `docs/learningtool_phase0-benchmark_review.md` | review | active | 01 | R3 | Completed Phase 0 Gemini Notebook Behavioral Benchmark across all 32 items (`A1–A17`, `B1–B9`, `C1–C6`) with observations `0.1–0.48`, §44 traceability, and 6 proposed design refinements |
 | `docs/learningtool_phase0-stimulus_tests.md` | tests | active | 01 | R3 | Deterministic Tier 1–4 Git/GitHub stimulus corpus and 5-run multi-assertion test specification for Phase 0 and V1 acceptance testing |
 | `docs/learningtool_design_plan.md` | plan | active | 03 | R13 | §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` pre-code design plan (`Slice 1A.1`, `Slice 1A.2`, `Slice 1B` & `Slice 1C` implemented and verified; `0` open flags) |
-| `data/supabase_migration_v1.sql` | schema | active | 01 | R8 | Standalone Supabase PostgreSQL + `pgvector` (`vector(768)` HNSW) + GIN FTS + Auth RLS + `record_turn_and_recompute_route` stored procedure migration bundle |
-| `docs/learningtool_all-audit_review.md` | review | active | 01 | R17 | 4-lens (`crash`, `perf`, `structure`, `security`) read-only code audit report across 16/16 `src/` files (`9 High, 18 Medium, 6 Low — start with C1`) verified by Pass 3 refutation check |
+| `data/supabase_migration_v1.sql` | schema | active | 02 | R22 | Standalone Supabase PostgreSQL + `pgvector` (`vector(768)` HNSW) + GIN FTS + Auth RLS + secondary foreign-key indexes + `record_turn_and_recompute_route` stored procedure migration bundle |
+| `docs/learningtool_all-audit_review.md` | review | active | 02 | R22 | 4-lens (`crash`, `perf`, `structure`, `security`) code audit report with `/fix_code all` resolution status (`27 Fixed, 6 Skipped`, `42/42` tests passing) |
 
 ---
 
@@ -46,3 +46,4 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 | 09 | 2026-11-01 | antigravity | R11 | Updated `docs/learningtool_handoff.md` (`v07`) after enabling persistent SQLite disk storage (`data/learningtool.db`) and `.env` configuration |
 | 10 | 2026-11-01 | antigravity | R13 | Updated `docs/learningtool_design_plan.md` (`v03`) and `docs/learningtool_handoff.md` (`v08`) after owner confirmed Year-1 concurrency (`<=15`) and manual size (`<=100 MB`) baseline (`0` open flags remaining) |
 | 11 | 2026-11-01 | antigravity | R17 | Registered `docs/learningtool_all-audit_review.md` (`v01`, `R17`) after completing the 4-lens `/audit_code all` review |
+| 12 | 2026-11-02 | antigravity | R22 | Updated `docs/learningtool_all-audit_review.md` (`v02`), `data/supabase_migration_v1.sql` (`v02`), and `docs/learningtool_handoff.md` (`v09`) after completing `/fix_code all` (`27 Fixed, 6 Skipped`, `42/42` tests passing) |

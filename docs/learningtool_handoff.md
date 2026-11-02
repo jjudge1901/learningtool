@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "08"
+version: "09"
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-02
 tool:    antigravity
-r_id:    R13
+r_id:    R22
 ---
 
 # learningtool — Handoff
 
-## Current State — R17 · 2026-11-01 22:50 · antigravity
-Goal:       Execute `/audit_code all` (4-lens read-only audit across `crash`, `perf`, `structure`, `security`) on `learningtool` and produce `docs/learningtool_all-audit_review.md`.
-State:      Completed 4-lens read-only code audit (`docs/learningtool_all-audit_review.md`, `9 High, 18 Medium, 6 Low — start with C1`) across 100% (`16/16`) of `src/` files with 4 parallel lens subagents and a Pass 3 Refutation Verifier subagent; test suite verified (`npm test → ℹ tests 16, ℹ suites 4, ℹ pass 16, ℹ fail 0, ℹ duration_ms 713.6196`); `C1` crash reproduced (`node -e "...createWorkspaceRelatedGoal...updateWorkspacePace..." → VERIFIED_C1: TypeError Cannot read properties of undefined (reading 'days_since_last_session')`).
-Files:      `docs/learningtool_all-audit_review.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
-Next step:  Await owner decision on running `/fix_code` against `docs/learningtool_all-audit_review.md` (`9 High, 18 Medium, 6 Low — start with C1`).
+## Current State — R22 · 2026-11-02 08:40 · antigravity
+Goal:       Execute `/fix_code all` with strict "Skip-on-Ambiguity" across all 33 findings (`9 High, 18 Medium, 6 Low`) in `docs/learningtool_all-audit_review.md` inside the standard sandbox (`BypassSandbox: false`).
+State:      Completed `/fix_code all` across `docs/learningtool_all-audit_review.md` (`v02`): 27 of 33 findings fixed and verified (`9/9 High`, `13/18 Medium`, `5/6 Low`; 6 skipped due to speculative unmeasured perf trade-offs `P2, P3, P7`, public contract/fixture preservation `S1, S2`, or Spec §39 / Next.js entry points `S8`); 42/42 automated tests passing across 5 suites (`npm test → ℹ tests 42, ℹ suites 5, ℹ pass 42, ℹ fail 0`).
+Files:      `src/engine/syllabus-router.ts`, `src/engine/socratic-tutor.ts`, `src/engine/competency.ts`, `src/engine/source-pipeline.ts`, `src/engine/goal-orchestrator.ts`, `src/server/app-server.ts`, `src/server/workspace-service.ts`, `src/app/api/workspace/[action]/route.ts`, `src/ui/workspace-renderer.ts`, `src/db/store.ts`, `src/db/schema.sql`, `src/db/seed-git-goal.ts`, `src/lib/llm/provider.ts`, `src/lib/llm/gemini-provider.ts`, `data/supabase_migration_v1.sql`, `tests/audit-fixes.test.ts`, `tests/slice1c-gemini-and-supabase.test.ts`, `package.json`, `docs/learningtool_all-audit_review.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
+Next step:  Await owner review of the 27 completed `/fix_code all` fixes (`42/42` tests passing) or optional follow-up on the 6 skipped architectural/perf items (`P2, P3, P7, S1, S2, S8`).
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`).
 
@@ -33,5 +33,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-01] | R13 | Confirm Year-1 concurrency (`<= 15` concurrent active study sessions) and reference manual upload ceiling (`<= 100 MB` per PDF) in `docs/learningtool_design_plan.md` (`v03`) | Confirms single-database synchronous graph traversal (`<2 ms`) and direct-to-storage upload sizing without extra queue/cache infrastructure in V1.
 - [2026-11-01] | R15 | Package and close the V1 build session via `/handoff` while keeping the local 3-Pane Workspace UAT server active at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` | Allows interactive browser UAT at the owner's pace with full continuity for the next session.
 - [2026-11-01] | R17 | Complete 4-lens read-only code audit (`/audit_code all` → `docs/learningtool_all-audit_review.md`) with 4 parallel lens subagents (`crash`, `perf`, `structure`, `security`) and an independent Pass 3 Refutation Verifier subagent, yielding `9 High, 18 Medium, 6 Low — start with C1` | Ruled out unverified or refuted static claims (downgraded 4 false-positive High candidates during Pass 3 refutation check).
+- [2026-11-02] | R22 | Execute `/fix_code all` with strict "Skip-on-Ambiguity" inside the standard sandbox (`BypassSandbox: false`), fixing 27 of 33 findings across 19 atomic commits (`9/9 High`, `13/18 Medium`, `5/6 Low`, `42/42` tests passing) and skipping `P2, P3, P7, S1, S2, S8` | Ruled out disabling sandbox protections while unattended and ruled out guessing on unmeasured micro-optimizations (`P2, P3, P7`) or breaking Phase 0 regression fixtures/contracts (`S1, S2, S8`).
 
 ## Corrections
