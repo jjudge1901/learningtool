@@ -3,7 +3,7 @@ project: learningtool
 topic:   scripts
 type:    index
 status:  active
-version: "01"
+version: "02"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
@@ -16,6 +16,7 @@ The script inventory required by `rules/40_workspace.md` §4. **Read this before
 
 | Script | Does | Writes | Created |
 |---|---|---|---|
+| `scripts/validate_phase0.py` | Read-only validator verifying 32/32 Phase 0 benchmark items, zero blank cells, classification tally parity, §44 traceability links, and `data/phase0_git_fixtures.json` schema integrity | None (read-only) | R3 |
 
 ---
 
@@ -24,3 +25,4 @@ The script inventory required by `rules/40_workspace.md` §4. **Read this before
 | Version | Date | Tool | R## | Change |
 |---|---|---|---|---|
 | 01 | 2026-11-01 | antigravity | R3 | Created — initial script inventory via `/create_project` |
+| 02 | 2026-11-01 | antigravity | R3 | Added `scripts/validate_phase0.py` |

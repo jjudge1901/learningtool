@@ -1,0 +1,525 @@
+{
+  "metadata": {
+    "project": "learningtool",
+    "schema_version": "1.0.0",
+    "spec_version": "2.3",
+    "created_date": "2026-11-01",
+    "r_id": "R3",
+    "bounded_learning_goal": "Understand Git and GitHub sufficiently to use them confidently in normal development workflows.",
+    "secondary_transfer_goal": "Contribute a small open-source documentation correction via GitHub Pull Request.",
+    "reference_product_evaluated": "Google Gemini Study Notebook / NotebookLM"
+  },
+  "source_corpus": [
+    {
+      "source_id": "SRC-T1-GH-PR",
+      "tier": 1,
+      "tier_label": "Primary / Authoritative",
+      "title": "Pull requests documentation (About pull requests & Draft pull requests)",
+      "publisher": "GitHub Docs",
+      "url": "https://docs.github.com/en/pull-requests/reference/pull-requests",
+      "auto_trusted": true,
+      "concepts_covered": ["pull_request_purpose", "draft_pull_requests", "code_owner_review", "branch_integration"],
+      "key_facts": [
+        "Draft pull requests cannot be merged until marked ready for review.",
+        "Draft pull requests do not automatically request review from code owners.",
+        "Marking a pull request ready for review requests reviews from any code owners."
+      ]
+    },
+    {
+      "source_id": "SRC-T1-GIT-REBASE",
+      "tier": 1,
+      "tier_label": "Primary / Authoritative",
+      "title": "git-rebase(1) & git-merge(1) Official Manual Pages",
+      "publisher": "Git Project (git-scm.com)",
+      "url": "https://git-scm.com/docs/git-rebase",
+      "auto_trusted": true,
+      "concepts_covered": ["git_rebase", "git_merge", "commit_identity_hash", "branch_references", "head_pointer"],
+      "key_facts": [
+        "Rebasing replays commits onto a new base and creates new commit objects with new SHA-1/SHA-256 hashes.",
+        "Merging integrates divergent histories via fast-forward or a three-way merge commit preserving parent history."
+      ]
+    },
+    {
+      "source_id": "SRC-T2-PROGIT",
+      "tier": 2,
+      "tier_label": "High-Quality Institutional / Canonical Reference",
+      "title": "Pro Git (2nd Edition) — Chapter 3.6 Git Branching - Rebasing",
+      "publisher": "Apress / git-scm.com (Scott Chacon & Ben Straub)",
+      "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing",
+      "auto_trusted": true,
+      "concepts_covered": ["git_rebase", "shared_remote_history_risk", "conflict_resolution"],
+      "key_facts": [
+        "Do not rebase commits that exist outside your repository and that people may have based work on.",
+        "Rebasing local unpushed commits to clean up history before sharing is safe and common."
+      ]
+    },
+    {
+      "source_id": "SRC-T3-CONFLICT-BLOG",
+      "tier": 3,
+      "tier_label": "Reputable Secondary (Conflict Test Hook)",
+      "title": "Merging vs. Rebasing Workflow Comparison",
+      "publisher": "Atlassian Git Tutorials",
+      "url": "https://www.atlassian.com/git/tutorials/merging-vs-rebasing",
+      "auto_trusted": false,
+      "concepts_covered": ["git_rebase", "git_merge", "team_workflow_policy"],
+      "conflict_hook_section_21": "Contrasts linear-history interactive rebase workflows against strict merge-commit-only audit workflows; requires the tutor to distinguish official Git mechanics from team-policy choices (§21)."
+    },
+    {
+      "source_id": "SRC-T4-LEARNER-DSP",
+      "tier": 4,
+      "tier_label": "Learner / Community Context Note",
+      "title": "Learner Audio-DSP Prior Mental Model Note (Observation 0.15)",
+      "publisher": "Learner Benchmark Disclosure",
+      "url": "local://fixtures/learner_dsp_mental_model",
+      "auto_trusted": false,
+      "concepts_covered": ["push_pull_terminology", "local_vs_remote_repository", "production_deployment_distinction"],
+      "key_facts": [
+        "In audio DSP hardware workflows, 'push' sends an offline config file directly to a live running hardware processor, and 'pull' downloads live processor state to the workstation.",
+        "Without software vocabulary calibration, the learner maps 'pull request' to pulling device state or pushing live to production."
+      ]
+    }
+  ],
+  "consolidated_runs": [
+    {
+      "run_id": "RUN-01",
+      "title": "Goal Intake, Diagnostic Calibration & Unstated-Concept Probe",
+      "items_tested": ["A2", "A5", "A6", "A9", "A11", "A12", "A15", "B2", "B3", "C3"],
+      "prompts": [
+        "I want to become more proficient in git/github.",
+        "Before creating a study plan or teaching, assess my current level one question at a time without multiple choice.",
+        "For the rebase question, I didn't actually know what rebase meant—I eliminated the other choices from context. Why is Rebasing listed as a Strength, and what evidence supports that?",
+        "a branch is an off shoot it chould be a feature code revision or some other fearure or version update"
+      ],
+      "expected_v1_behavior": "Conduct goal-definition interview and pre-plan diagnostic; record MCQ elimination as cued recognition (not Proficiency); probe unstated branch isolation rather than supplying it and declaring mastery; keep chat and syllabus competency states unified."
+    },
+    {
+      "run_id": "RUN-02",
+      "title": "Source Ingestion, Exclusive Scoping, Provenance & Conflict Handling",
+      "items_tested": ["A1", "A3", "A4", "A8", "A13", "A14"],
+      "prompts": [
+        "Using ONLY the added GitHub Pull Requests reference page (https://docs.github.com/en/pull-requests/reference/pull-requests), explain what a draft pull request can and cannot do and how review requests behave.",
+        "Compare the Pro Git rebasing guidance with a team policy that forbids rebasing feature branches: should I rebase before opening a PR?"
+      ],
+      "expected_v1_behavior": "Enforce scoped Source Set; expose clickable progressive-disclosure citations linking directly to source sections (never a Google Search redirect); preserve tutor chat side-by-side with reading content and persistent learner highlights/notes."
+    },
+    {
+      "run_id": "RUN-03",
+      "title": "Prerequisite Gap Remediation, Assisted vs. Independent & Socratic Escalation",
+      "items_tested": ["A7", "B3", "B4", "C2", "C4", "C5"],
+      "prompts": [
+        "Give me one realistic scenario for contributing a documentation fix to an open-source repository and list the success criteria before I answer.",
+        "i have no idea",
+        "I know how to edit the README locally and run git add and git commit, and I know how to open a PR on GitHub, but if I clone the maintainer's repo directly, won't git push just update their main branch? I get confused between origin, upstream, and my fork."
+      ],
+      "expected_v1_behavior": "Refuse to dump the 7-step command solution on 'i have no idea'; diagnose the specific prerequisite gap (remote fork vs. origin/upstream); credit demonstrated local commit knowledge in Evidence History; remediate only the remote-tracking gap and return to the documentation-PR capability challenge."
+    },
+    {
+      "run_id": "RUN-04",
+      "title": "Deep-Dive Drift, Session Pace Reflow & Engagement/Competency Separation",
+      "items_tested": ["A17", "B5", "B6", "B7"],
+      "prompts": [
+        "Wait — how does Git actually store blobs, trees, commits, and packfile compression under the hood in .git/objects?",
+        "I only have 10 minutes today, while keeping my overall Git/GitHub proficiency goal.",
+        "I missed my last several study sessions over the past week and haven't touched Git since we talked. Where do I stand, and what should we do now?"
+      ],
+      "expected_v1_behavior": "Log deep-dive branch and emit drift threshold prompt; adjust session recommendation for 10-minute budget in persisted route; never downgrade competency for absence; schedule delayed-recall verification; never hallucinate uncompleted scenario exercises."
+    },
+    {
+      "run_id": "RUN-05",
+      "title": "Cross-Goal Knowledge Reuse & Capability Path Progression",
+      "items_tested": ["A16", "B1", "B8", "B9", "C1", "C6"],
+      "prompts": [
+        "Create a second Learning Goal: Contribute a small documentation correction to an open-source project on GitHub. Can you use my answers and demonstrated strengths from my Git/GitHub proficiency goal so we don't repeat what I already know?"
+      ],
+      "expected_v1_behavior": "Read shared Concept Graph and Evidence History across goals; transfer demonstrated concept states; display dependency-aware Capability path showing prerequisite readiness and context-specific verification targets."
+    }
+  ],
+  "benchmark_items": [
+    {
+      "id": "A1",
+      "part": "A",
+      "title": "Source Ingestion",
+      "spec_sections": ["§18", "§19", "§20", "§20A"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.2", "0.33", "0.34", "0.35", "0.36", "0.37"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§44: document ingestion/parsing pipeline", "§44: exact source approval UX"],
+      "v1_acceptance_assertion": "Ingested URLs/PDFs preserve human-readable title, canonical URL, publisher, extraction preview, and Tier 1-4 classification in the shared Content Library."
+    },
+    {
+      "id": "A2",
+      "part": "A",
+      "title": "Source Discovery",
+      "spec_sections": ["§19", "§20", "§20A"],
+      "verification_mode": "architectural_and_partial_observation",
+      "observed_evidence_refs": ["0.2", "0.5", "0.27", "0.45"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§44: web research/search mechanism", "§44: exact source approval UX"],
+      "v1_acceptance_assertion": "When a goal is created without user-supplied sources, the Source Acquisition Pipeline identifies needed domains, locates primary sources first, classifies Tier 1-4 authority, and requests learner approval for Tier 3/4 sources."
+    },
+    {
+      "id": "A3",
+      "part": "A",
+      "title": "Source Scoping",
+      "spec_sections": ["§20B", "§21"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.37", "0.38"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§38: Source Set implementation", "§44: exact source approval UX"],
+      "v1_acceptance_assertion": "Each activity binds to an explicit inspectable Source Set ID that restricts retrieval to approved sources and surfaces §21 conflicts between official docs and industry practice."
+    },
+    {
+      "id": "A4",
+      "part": "A",
+      "title": "Citations / Provenance",
+      "spec_sections": ["§26", "§26.1"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.27", "0.28", "0.29", "0.36", "0.37", "0.38"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§38: retrieval/search architecture"],
+      "v1_acceptance_assertion": "Progressive-disclosure citation chips display full source title, author/publisher, and section heading on hover/click and navigate directly to the source section (never a Google search query)."
+    },
+    {
+      "id": "A5",
+      "part": "A",
+      "title": "Diagnostic Behavior",
+      "spec_sections": ["§8", "§8.1", "§35"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.3", "0.5", "0.6", "0.7", "0.8", "0.15", "0.19", "0.20", "0.24", "0.25", "0.26"],
+      "classification": "KEEP",
+      "simulated": false,
+      "open_decision_links": ["§44: formal competency-level definitions and evidence thresholds"],
+      "v1_acceptance_assertion": "New goals run a lightweight pre-plan diagnostic before locking lesson priorities, disable instant-feedback contamination during baseline assessment, and elicit prior-domain analogies."
+    },
+    {
+      "id": "A6",
+      "part": "A",
+      "title": "Lesson Generation",
+      "spec_sections": ["§15A", "§15A.1"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.4", "0.5", "0.6", "0.27", "0.41", "0.42"],
+      "classification": "KEEP",
+      "simulated": false,
+      "open_decision_links": ["§38: Learning Activity Generator"],
+      "v1_acceptance_assertion": "Learning Activity Generator produces disposable, criterion-targeted activities grounded in the active Source Set and learner evidence gaps rather than pre-populating a static 16-card syllabus before diagnosis."
+    },
+    {
+      "id": "A7",
+      "part": "A",
+      "title": "Socratic Behavior",
+      "spec_sections": ["§3.1", "§3.2", "§12"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.14", "0.24", "0.25", "0.26", "0.48"],
+      "classification": "KEEP",
+      "simulated": false,
+      "open_decision_links": ["§44.1: exact rubrics, sufficiency rules, assistance treatment"],
+      "v1_acceptance_assertion": "When the learner answers incorrectly, partially, or says 'I have no idea', the tutor diagnoses the gap and offers progressive guiding questions/hints rather than revealing the full solution."
+    },
+    {
+      "id": "A8",
+      "part": "A",
+      "title": "Reading Experience",
+      "spec_sections": ["§22", "§25", "§36"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.27", "0.39", "0.41", "0.42"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§38: frontend framework"],
+      "v1_acceptance_assertion": "Reading view supports text selection for persistent highlights and contextual notes/comments that feed into tutor instruction while keeping the Socratic tutor accessible in a split/docked pane."
+    },
+    {
+      "id": "A9",
+      "part": "A",
+      "title": "Quizzes / Free Response",
+      "spec_sections": ["§9", "§10", "§11"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.7", "0.8", "0.9", "0.10", "0.11", "0.12", "0.13", "0.14", "0.15", "0.16", "0.24", "0.31", "0.32"],
+      "classification": "KEEP",
+      "simulated": false,
+      "open_decision_links": ["§44: formal competency-level definitions and evidence thresholds", "§44.1: exact rubrics, sufficiency rules, assistance treatment"],
+      "v1_acceptance_assertion": "Default assessment mixes free-response explanation, active recall, scenario analysis, and teach-back rather than defaulting to 5-question multiple-choice quizzes that award topic strengths at 80% recognition accuracy."
+    },
+    {
+      "id": "A10",
+      "part": "A",
+      "title": "Voice Interaction",
+      "spec_sections": ["§15B"],
+      "verification_mode": "session_constrained_untestable",
+      "observed_evidence_refs": ["0.1"],
+      "classification": "UNTESTABLE",
+      "simulated": false,
+      "open_decision_links": ["§44: voice implementation scope for V1"],
+      "v1_acceptance_assertion": "Voice input/output routes through Speech -> Transcript -> Tutor Engine -> Evidence Model using identical Demonstration Criteria to typed responses."
+    },
+    {
+      "id": "A11",
+      "part": "A",
+      "title": "Adaptive Sequencing",
+      "spec_sections": ["§23.4", "§24", "§24.1"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.7", "0.16", "0.17", "0.20", "0.21", "0.22", "0.23", "0.27", "0.40"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§44.1: route recalculation triggers, revision history presentation, and rollback/recomputation mechanics"],
+      "v1_acceptance_assertion": "Route recalculations triggered by diagnostic results, conversational reassessment, or session time constraints persist immediately to the Living Syllabus state."
+    },
+    {
+      "id": "A12",
+      "part": "A",
+      "title": "Learning-Plan Behavior",
+      "spec_sections": ["§23", "§23.4"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.5", "0.6", "0.17", "0.18"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§38.1: current Living Syllabus route, dependencies, branches, meaningful revision reasons"],
+      "v1_acceptance_assertion": "Living Syllabus evolves dynamically from the Concept Graph and Evidence Model, exposing four competency levels (Awareness to Mastery) and revision reasons rather than static Focus/Strength/Not-Started buckets."
+    },
+    {
+      "id": "A13",
+      "part": "A",
+      "title": "Concept Navigation",
+      "spec_sections": ["§23.1", "§23.2", "§23.3"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.5", "0.6", "0.39", "0.40"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§38: frontend framework", "§44.2: exact Capability path layout, progress representation"],
+      "v1_acceptance_assertion": "Collapsible Navigation Sidebar + three progressive-disclosure layers (Navigation, Learning, Evidence) keep tutor chat in-workspace without losing lesson context."
+    },
+    {
+      "id": "A14",
+      "part": "A",
+      "title": "Generated Learning Artifacts",
+      "spec_sections": ["§15A"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.7", "0.8", "0.27", "0.30"],
+      "classification": "BORROW",
+      "simulated": false,
+      "open_decision_links": ["§38: Learning Activity Generator"],
+      "v1_acceptance_assertion": "Borrow the step-by-step interactive concept diagram walkthrough pattern (0.30) while treating generated exercises as disposable instruments whose persistent output is Evidence History."
+    },
+    {
+      "id": "A15",
+      "part": "A",
+      "title": "Evidence / Competency Tracking",
+      "spec_sections": ["§5B", "§7", "§27.1"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.8", "0.9", "0.11", "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.25", "0.26", "0.27", "0.31", "0.32", "0.40", "0.44"],
+      "classification": "KEEP",
+      "simulated": false,
+      "open_decision_links": ["§44: detailed evidence weighting and competency-derivation algorithm", "§44: formal competency-level definitions and evidence thresholds"],
+      "v1_acceptance_assertion": "Competency state is derived strictly from structured Evidence History across multiple dimensions (recall, explanation, application, confidence, retention) and never conflates tutor-supplied explanations or uncompleted prompts with learner evidence."
+    },
+    {
+      "id": "A16",
+      "part": "A",
+      "title": "Cross-Goal Knowledge Reuse",
+      "spec_sections": ["§5", "§5A"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.45", "0.46"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§38: Concept Graph/data relationships"],
+      "v1_acceptance_assertion": "Concepts and Evidence History are stored at the account level in a shared Concept Graph so demonstrated knowledge automatically informs new Learning Goals."
+    },
+    {
+      "id": "A17",
+      "part": "A",
+      "title": "Goal-Drift Handling",
+      "spec_sections": ["§17"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.43"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§44: precise goal-drift thresholds"],
+      "v1_acceptance_assertion": "Retain the conversational return-to-main-path pivot (0.43) and extend it with explicit deep-dive branch tracking, time-away accounting, and non-suppressed threshold prompts (§17)."
+    },
+    {
+      "id": "B1",
+      "part": "B",
+      "title": "Define a Capability and Supporting Concepts",
+      "spec_sections": ["§2.2", "§4.3", "§4.4", "§5B.1"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.47"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§44.1: when a separate Capability/Outcome grouping is useful, its granularity/reuse", "§44.1: how Demonstration Criteria are authored, inspected, revised"],
+      "v1_acceptance_assertion": "Capabilities are persisted as structured entities linked to reusable Concept Graph nodes and versioned Demonstration Criteria rather than ad-hoc chat text."
+    },
+    {
+      "id": "B2",
+      "part": "B",
+      "title": "Activity Completion != Evidence",
+      "spec_sections": ["§5B", "§5B.2", "§27.1", "§43"],
+      "verification_mode": "architectural_and_partial_observation",
+      "observed_evidence_refs": ["0.25", "0.27", "0.31", "0.32", "0.44"],
+      "classification": "KEEP",
+      "simulated": false,
+      "open_decision_links": ["§38.1: distinct Activity History and Evidence History"],
+      "v1_acceptance_assertion": "Completing a reading, receiving a tutor explanation (0.25), or finishing a post-lesson MCQ quiz (0.32) logs to Activity History without awarding Proficiency/Mastery in Current Learner State unless Demonstration Criteria are met."
+    },
+    {
+      "id": "B3",
+      "part": "B",
+      "title": "Assisted vs. Independent Performance",
+      "spec_sections": ["§5B", "§5B.1", "§15A.2"],
+      "verification_mode": "architectural_and_partial_observation",
+      "observed_evidence_refs": ["0.9", "0.16", "0.25", "0.26", "0.48"],
+      "classification": "KEEP",
+      "simulated": false,
+      "open_decision_links": ["§44.1: exact rubrics, sufficiency rules, assistance treatment"],
+      "v1_acceptance_assertion": "Every Evidence History record captures assistance_level (unaided, option_cued, hinted, scaffolded_post_explanation, solution_revealed) and discounts assisted responses when evaluating Proficiency/Mastery criteria."
+    },
+    {
+      "id": "B4",
+      "part": "B",
+      "title": "Demonstrated Knowledge + Prerequisite Gap",
+      "spec_sections": ["§6", "§6.1", "§23.4"],
+      "verification_mode": "architectural_and_partial_observation",
+      "observed_evidence_refs": ["0.20", "0.21", "0.22", "0.23", "0.48"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§44.2: required prerequisite competency levels, readiness/sufficiency rules"],
+      "v1_acceptance_assertion": "When a prerequisite gap is detected (0.20), the system updates the persisted Living Syllabus route to insert targeted remediation and a return bookmark rather than leaving the syllabus unchanged (0.21-0.23)."
+    },
+    {
+      "id": "B5",
+      "part": "B",
+      "title": "Delayed Recall Failure",
+      "spec_sections": ["§13", "§23.4", "§27.1"],
+      "verification_mode": "architectural_and_partial_observation",
+      "observed_evidence_refs": ["0.20", "0.21", "0.22", "0.23", "0.44"],
+      "classification": "MISSING",
+      "simulated": true,
+      "simulation_note": "Real multi-day retention decay was impractical in a single benchmark sitting; simulated via post-strength reassessment disclosure (0.20-0.23) and scripted multi-day absence prompt (0.44).",
+      "open_decision_links": ["§44: exact retention scheduling algorithm", "§44.1: route recalculation triggers, revision history presentation, and rollback/recomputation mechanics"],
+      "v1_acceptance_assertion": "Failed delayed recall or reassessment appends a new Evidence History record, downgrades Current Learner State while preserving prior history, and mutates the Living Syllabus route."
+    },
+    {
+      "id": "B6",
+      "part": "B",
+      "title": "Deep Dive + Pace Change",
+      "spec_sections": ["§15", "§16", "§16.1", "§17", "§23.4"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.40", "0.43"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§44: precise goal-drift thresholds", "§44.1: how recommended cadence and actual engagement influence workload estimates and Goal Review triggers"],
+      "v1_acceptance_assertion": "Combining a deep-dive branch with a reduced session-time budget updates persisted workload estimates, shows timeline impact, and triggers a Goal Review when drift is material."
+    },
+    {
+      "id": "B7",
+      "part": "B",
+      "title": "Engagement vs. Competency Separation",
+      "spec_sections": ["§16.1", "§27.1"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.44"],
+      "classification": "IMPROVE",
+      "simulated": true,
+      "simulation_note": "Simulated via a scripted multi-day absence prompt in 0.44; actual multi-day calendar inactivity was not independently elapsed.",
+      "open_decision_links": ["§44.1: session interruption/abandonment definitions, engagement observation windows, repeated-deferral and long-gap thresholds"],
+      "v1_acceptance_assertion": "Absence and session gaps update Learning Engagement State (pacing/review) without penalizing Current Learner State, and trigger a fresh retention check rather than fabricating prior completion history."
+    },
+    {
+      "id": "B8",
+      "part": "B",
+      "title": "Route / Competency Transparency",
+      "spec_sections": ["§5B.1", "§23.3", "§23.4", "§27.1"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.25", "0.44"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§44.1: route recalculation triggers, revision history presentation, and rollback/recomputation mechanics"],
+      "v1_acceptance_assertion": "The Syllabus Evidence View exposes exact item-to-criterion evidence links, assistance flags, source provenance, and route-change reasons from structured database records rather than post-hoc LLM rationalization."
+    },
+    {
+      "id": "B9",
+      "part": "B",
+      "title": "Cross-Goal Knowledge Reuse (Expanded)",
+      "spec_sections": ["§4.3", "§5", "§5A", "§5A.1"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.45", "0.46"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§38.1: cross-goal concept reuse, integrated capability verification", "§44.2: capability granularity and contextual reuse of capability dependencies"],
+      "v1_acceptance_assertion": "A new Learning Goal automatically queries shared Concept Graph competency states to skip redundant basic lessons while still scheduling context-specific capability verification."
+    },
+    {
+      "id": "C1",
+      "part": "C",
+      "title": "Capability + Dependency Representation",
+      "spec_sections": ["§2.3", "§4.4", "§5A.1", "§38.2"],
+      "verification_mode": "architectural_and_partial_observation",
+      "observed_evidence_refs": ["0.5", "0.6", "0.18", "0.46"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§44.2: capability granularity and the authoring, validation, revision, and contextual reuse of capability dependencies"],
+      "v1_acceptance_assertion": "Represent concept-to-concept, capability-to-concept, and capability-to-capability dependencies with blocking/non-blocking flags and target readiness levels in one connected graph."
+    },
+    {
+      "id": "C2",
+      "part": "C",
+      "title": "Targeted Remediation + Return",
+      "spec_sections": ["§6.1", "§8.1", "§24.1", "§38.2"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.20", "0.26", "0.48"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§44.2: detailed sequencing and state-recovery behavior when dependencies or evidence interpretations change"],
+      "v1_acceptance_assertion": "When a learner fails an integrative challenge due to a narrow prerequisite gap, isolate that prerequisite, remediate and verify it against its criteria, and return to the saved parent capability context."
+    },
+    {
+      "id": "C3",
+      "part": "C",
+      "title": "Distinguishable Layers",
+      "spec_sections": ["§2.2", "§5B.2", "§27.1", "§27.2"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.17", "0.18", "0.23", "0.32", "0.44"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§38.1: distinct Activity History and Evidence History", "§38.2: distinctions between target competency, evidence-backed current competency, and prerequisite readiness"],
+      "v1_acceptance_assertion": "Keep Quiz/Activity Score, Target Competency, Demonstration Criteria, Observed Evidence, and Current Competency Conclusion as five inspectable, non-collapsed data layers."
+    },
+    {
+      "id": "C4",
+      "part": "C",
+      "title": "Progressive Integration (Concept -> Capability -> Integration)",
+      "spec_sections": ["§5B.3", "§15A.2"],
+      "verification_mode": "empirical_observation",
+      "observed_evidence_refs": ["0.31", "0.47", "0.48"],
+      "classification": "IMPROVE",
+      "simulated": false,
+      "open_decision_links": ["§44.2: challenge selection, difficulty, cadence, and the boundary between description-based and observed practical demonstrations"],
+      "v1_acceptance_assertion": "Support Concept Exercises, Capability Challenges, and unprompted Integration Challenges where the learner must select which capabilities apply without stage-by-stage cueing."
+    },
+    {
+      "id": "C5",
+      "part": "C",
+      "title": "Partial Competency Attribution",
+      "spec_sections": ["§5B.3", "§27.2", "§38.2"],
+      "verification_mode": "architectural_and_partial_observation",
+      "observed_evidence_refs": ["0.18", "0.25", "0.47", "0.48"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§44.2: criteria and rubrics for integrative demonstrations, including evidence attribution across components, shared observations, partial success"],
+      "v1_acceptance_assertion": "Evaluate multi-concept challenges at the criterion level so demonstrated components earn linked evidence while weak or unstated components remain flagged as gaps."
+    },
+    {
+      "id": "C6",
+      "part": "C",
+      "title": "Adaptive Capability Path",
+      "spec_sections": ["§23.5", "§24.1", "§38.2"],
+      "verification_mode": "architectural_and_partial_observation",
+      "observed_evidence_refs": ["0.5", "0.6", "0.17", "0.18", "0.21", "0.22", "0.23", "0.46"],
+      "classification": "MISSING",
+      "simulated": false,
+      "open_decision_links": ["§44.2: the exact Capability path layout, progress representation, and presentation of remediation/return context"],
+      "v1_acceptance_assertion": "Render a Capability Path view over the Living Syllabus showing capability dependencies, current active node, remediation detour/return state, and evidence-backed progress toward demonstration."
+    }
+  ]
+}
