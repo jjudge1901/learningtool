@@ -134,7 +134,18 @@ export class SyllabusRouter {
           required_concept_level: CompetencyLevel;
         }>;
 
-        const prerequisiteReady = reqConcepts.every((rc) => {
+        const reqCapabilities = this.store.db
+          .prepare(
+            `SELECT prerequisite_capability_id, required_level
+               FROM capability_dependencies
+              WHERE capability_id = ? AND is_blocking = 1`
+          )
+          .all(cap.id) as Array<{
+          prerequisite_capability_id: string;
+          required_level: CompetencyLevel;
+        }>;
+
+        const conceptsReady = reqConcepts.every((rc) => {
           const st = this.competencyEngine.getCompetencyState(
             params.userId,
             "concept",
@@ -142,6 +153,17 @@ export class SyllabusRouter {
           );
           return LEVEL_ORDER[st.currentLevel] >= LEVEL_ORDER[rc.required_concept_level];
         });
+
+        const capabilitiesReady = reqCapabilities.every((rcap) => {
+          const st = this.competencyEngine.getCompetencyState(
+            params.userId,
+            "capability",
+            rcap.prerequisite_capability_id
+          );
+          return LEVEL_ORDER[st.currentLevel] >= LEVEL_ORDER[rcap.required_level];
+        });
+
+        const prerequisiteReady = conceptsReady && capabilitiesReady;
 
         return {
           capabilityId: cap.id,

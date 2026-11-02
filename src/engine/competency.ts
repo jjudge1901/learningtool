@@ -368,10 +368,28 @@ export class CompetencyEngine {
       required_concept_level: CompetencyLevel;
     }>;
 
-    const allPrereqsReady = reqConcepts.every((rc) => {
+    const reqCapabilities = this.store.db
+      .prepare(
+        `SELECT prerequisite_capability_id, required_level
+           FROM capability_dependencies
+          WHERE capability_id = ? AND is_blocking = 1`
+      )
+      .all(capabilityId) as Array<{
+      prerequisite_capability_id: string;
+      required_level: CompetencyLevel;
+    }>;
+
+    const allConceptsReady = reqConcepts.every((rc) => {
       const st = this.getCompetencyState(userId, "concept", rc.concept_id);
       return LEVEL_ORDER[st.currentLevel] >= LEVEL_ORDER[rc.required_concept_level];
     });
+
+    const allCapDepsReady = reqCapabilities.every((rcap) => {
+      const st = this.getCompetencyState(userId, "capability", rcap.prerequisite_capability_id);
+      return LEVEL_ORDER[st.currentLevel] >= LEVEL_ORDER[rcap.required_level];
+    });
+
+    const allPrereqsReady = allConceptsReady && allCapDepsReady;
 
     const capObs = this.store.db
       .prepare(

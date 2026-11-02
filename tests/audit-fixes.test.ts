@@ -127,4 +127,23 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
       "Expected GOAL-GIT-PROFICIENCY sourceChunks not to leak sources from SSET-GOAL-PY-SCOPED-01"
     );
   });
+
+  it("S3: capability_dependencies are enforced by SyllabusRouter.recalculateRoute and CompetencyEngine.recomputeCapabilityState", async () => {
+    const svc = new WorkspaceService(":memory:");
+    await svc.submitWorkspaceTurn({
+      conceptId: "CON-REBASE",
+      criterionId: "CRIT-REBASE",
+      learnerUtterance:
+        "git rebase replays commits onto a new base creating new SHA hashes and rebasing shared public history breaks collaborators.",
+    });
+    const state = svc.getWorkspaceState();
+    const safeHistoryCap = state.syllabusRoute.capabilityPath.find(
+      (c) => c.capabilityId === "CAP-SAFE-HISTORY"
+    );
+    assert.equal(
+      safeHistoryCap?.prerequisiteReady,
+      false,
+      "CAP-SAFE-HISTORY must remain prerequisiteReady=false while blocking prerequisite capability CAP-BRANCH-MERGE is unverified"
+    );
+  });
 });
