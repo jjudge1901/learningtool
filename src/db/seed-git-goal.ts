@@ -269,7 +269,7 @@ export function seedGitLearningEnvironment(
       "industry_practice",
       "§21 Conflict: Official Git allows rebasing unpushed local history (Pro Git), whereas some enterprise teams enforce merge-commit-only policies for auditability."
     );
-    insertSetMember.run(sourceSetId, "SRC-T4-CHEATSHEET", "learner_context", "");
+    insertSetMember.run(sourceSetId, "SRC-T4-LEARNER-DSP", "learner_context", "");
 
     // 7. Seed Capabilities & Dependencies (§4.3-4.4, §5A.1)
     const capabilities = [
