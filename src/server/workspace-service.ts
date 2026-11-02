@@ -23,8 +23,8 @@ import {
   type SessionResumeBriefing,
   type SyllabusRouteState,
 } from "../engine/syllabus-router.ts";
+import { createLLMProvider } from "../lib/llm/gemini-provider.ts";
 import {
-  DeterministicRubricProvider,
   type LLMProvider,
   type SocraticTurnOutput,
   type SubcheckEvaluationResult,
@@ -189,7 +189,7 @@ export class WorkspaceService {
   constructor(dbPath = ":memory:", llm?: LLMProvider) {
     this.store = new LearningStore(dbPath);
     this.seeded = seedGitLearningEnvironment(this.store, "2026-11-01T20:00:00Z");
-    this.llm = llm ?? new DeterministicRubricProvider();
+    this.llm = llm ?? createLLMProvider();
     this.competency = new CompetencyEngine(this.store);
     this.router = new SyllabusRouter(this.store, this.competency);
     this.tutor = new SocraticTutorEngine(

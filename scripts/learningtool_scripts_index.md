@@ -3,11 +3,11 @@ project: learningtool
 topic:   scripts
 type:    index
 status:  active
-version: "02"
+version: "03"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R3
+r_id:    R8
 ---
 
 # Scripts Index — learningtool
@@ -17,6 +17,7 @@ The script inventory required by `rules/40_workspace.md` §4. **Read this before
 | Script | Does | Writes | Created |
 |---|---|---|---|
 | `scripts/validate_phase0.py` | Read-only validator verifying 32/32 Phase 0 benchmark items, zero blank cells, classification tally parity, §44 traceability links, and `data/phase0_git_fixtures.json` schema integrity | None (read-only) | R3 |
+| `scripts/export_supabase_migration.ts` | Reads `src/db/schema.sql` (read-only) and exports a complete Supabase PostgreSQL + `pgvector` (`vector(768)` HNSW) + GIN FTS + Auth RLS + `record_turn_and_recompute_route` stored procedure migration bundle | `data/supabase_migration_v1.sql` (new output artifact; `N2` compliant) | R8 |
 
 ---
 
@@ -26,3 +27,4 @@ The script inventory required by `rules/40_workspace.md` §4. **Read this before
 |---|---|---|---|---|
 | 01 | 2026-11-01 | antigravity | R3 | Created — initial script inventory via `/create_project` |
 | 02 | 2026-11-01 | antigravity | R3 | Added `scripts/validate_phase0.py` |
+| 03 | 2026-11-01 | antigravity | R8 | Added `scripts/export_supabase_migration.ts` |
