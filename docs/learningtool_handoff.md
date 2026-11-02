@@ -11,13 +11,13 @@ r_id:    R13
 
 # learningtool — Handoff
 
-## Current State — R13 · 2026-11-01 22:32 · antigravity
-Goal:       Resolve the final open `[ASSUMPTION]` flag on line 30 of `docs/learningtool_design_plan.md` per owner confirmation (`<= 15` peak concurrent users and `<= 100 MB` max manual upload size) and log the locked decision (`0` open flags remaining).
-State:      Complete V1 + Production Adapter Layer + Persistent Disk Storage (`data/learningtool.db`) verified across `16/16` tests in `4` suites with `0` open flags across the entire repository; live UAT server running on `http://127.0.0.1:3000`.
-Files:      `docs/learningtool_design_plan.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
-Next step:  Continue interactive browser UAT at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` or run `/handoff` to close the session.
+## Current State — R15 · 2026-11-01 22:35 · antigravity
+Goal:       Build and verify the V1 Adaptive Learning Platform (`learningtool` — `Phase 0`, `Slice 1A.1`, `Slice 1A.2`, `Slice 1B`, `Slice 1C`, and persistent SQLite disk storage) and package session continuity via `/handoff`.
+State:      Complete V1 (`Slice 1A.1` + `Slice 1A.2` + `Slice 1B` + `Slice 1C` + persistent `data/learningtool.db` storage) verified (`node --test tests/phase0-regression.test.ts tests/slice1a2-workspace-ui.test.ts tests/slice1b-ingestion-and-voice.test.ts tests/slice1c-gemini-and-supabase.test.ts → ℹ tests 16, ℹ suites 4, ℹ pass 16, ℹ fail 0, ℹ duration_ms 797.6272`; `python scripts/validate_phase0.py → PASS: Phase 0 validation succeeded — 32/32 items populated, 0 blank cells`); local UAT server active (`node src/server/app-server.ts → Adaptive Mastery 3-Pane Workspace listening at http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`).
+Files:      `docs/learningtool_handoff.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_design_plan.md`, `src/server/app-server.ts`, `src/server/workspace-service.ts`, `src/ui/workspace-renderer.ts`, `src/engine/competency.ts`, `src/engine/syllabus-router.ts`, `src/engine/socratic-tutor.ts`, `src/engine/goal-orchestrator.ts`, `src/engine/source-pipeline.ts`, `src/lib/llm/gemini-provider.ts`, `data/supabase_migration_v1.sql`
+Next step:  Review interactive browser UAT feedback from `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` (or run `/audit_code` across `src/` / implement `Slice 1D` binary `.pdf` upload + live Tavily search).
 Blocked by: None.
-Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`).
+Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`).
 
 ## Locked Decisions
 - [2026-11-01] | R3 | Initialize `learningtool` with the full 5-folder standard scaffold (`docs/`, `scripts/`, `scratch/`, `data/`, `src/`) and unified single-file handoff (`docs/learningtool_handoff.md`) | Ruled out ad-hoc folder creation or session-only storage (`brain/<session>/`) to prevent missing git tracking and cross-chat amnesia.
@@ -31,5 +31,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-01] | R9 | Launch the local 3-Pane Workspace server (`node src/server/app-server.ts` on `http://127.0.0.1:3000`) outside the sandbox (`BypassSandbox: true`) for interactive browser UAT | Required by Windows sandbox loopback isolation so the user's browser can reach `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`.
 - [2026-11-01] | R11 | Default `src/server/app-server.ts` to persistent SQLite disk storage (`data/learningtool.db`, ignored by `.gitignore`) with idempotent `seedGitLearningEnvironment` startup checks and built-in `.env` loading (`loadDotEnvIfPresent`) | Ruled out ephemeral `:memory:` default on standalone server launches so learner turns, notes, and goals survive server restarts.
 - [2026-11-01] | R13 | Confirm Year-1 concurrency (`<= 15` concurrent active study sessions) and reference manual upload ceiling (`<= 100 MB` per PDF) in `docs/learningtool_design_plan.md` (`v03`) | Confirms single-database synchronous graph traversal (`<2 ms`) and direct-to-storage upload sizing without extra queue/cache infrastructure in V1.
+- [2026-11-01] | R15 | Package and close the V1 build session via `/handoff` while keeping the local 3-Pane Workspace UAT server active at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` | Allows interactive browser UAT at the owner's pace with full continuity for the next session.
 
 ## Corrections
