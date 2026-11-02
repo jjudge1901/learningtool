@@ -200,6 +200,16 @@ export class WorkspaceService {
     );
     this.goalOrchestrator = new GoalOrchestrator(this.store, this.competency);
     this.sourcePipeline = new SourceAcquisitionPipeline(this.store);
+    const countRow = this.store.db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM activity_events) +
+                (SELECT COUNT(*) FROM evidence_observations) +
+                (SELECT COUNT(*) FROM learner_highlights_notes) +
+                (SELECT COUNT(*) FROM learner_state_snapshots) +
+                (SELECT COUNT(*) FROM learning_goals) AS total`
+      )
+      .get() as { total: number } | undefined;
+    this.counter = 1 + (countRow?.total ?? 0);
   }
 
   private nextId(prefix: string): string {

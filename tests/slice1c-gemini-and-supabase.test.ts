@@ -15,12 +15,19 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   buildSupabaseMigrationSql,
   exportSupabaseMigrationFile,
 } from "../scripts/export_supabase_migration.ts";
 import { GeminiLLMProvider } from "../src/lib/llm/gemini-provider.ts";
+import { loadDotEnvIfPresent } from "../src/server/app-server.ts";
+import { WorkspaceService } from "../src/server/workspace-service.ts";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT_ROOT = path.resolve(__dirname, "..");
 
 describe("Slice 1C — Live Gemini Structured-Output Provider & Supabase Migration Suite", () => {
   it("GeminiLLMProvider calls gemini-2.5-pro with strict binary sub-check responseSchema and parses JSON", async () => {
@@ -220,5 +227,63 @@ describe("Slice 1C — Live Gemini Structured-Output Provider & Supabase Migrati
     const sampleSql = buildSupabaseMigrationSql("CREATE TABLE test_table (id TEXT PRIMARY KEY);");
     assert.ok(sampleSql.includes("CREATE TABLE test_table"));
     assert.ok(sampleSql.includes("record_turn_and_recompute_route"));
+  });
+
+  it("Persistent SQLite storage (data/learningtool.db) preserves turns/notes across restarts and loadDotEnvIfPresent parses .env", async () => {
+    const scratchDir = path.resolve(PROJECT_ROOT, "scratch");
+    fs.mkdirSync(scratchDir, { recursive: true });
+    const persistentDbPath = path.resolve(
+      scratchDir,
+      `test_persist_${Date.now()}.db`
+    );
+
+    // 1. First server session: initialize DB, submit a turn, and add a highlight note
+    const session1 = new WorkspaceService(persistentDbPath);
+    const turn1 = await session1.submitWorkspaceTurn({
+      conceptId: "CON-BRANCH-ISOLATION",
+      criterionId: "CRIT-BRANCH-ISOLATION",
+      learnerUtterance:
+        "A branch is a parallel feature offshoot that isolates commits so main stays unchanged.",
+    });
+    assert.equal(turn1.turnResult.competencyState.currentLevel, "working_knowledge");
+
+    session1.addWorkspaceNote({
+      sourceChunkId: "CHK-SRC-T1-GH-PR-1",
+      selectionText: "Draft pull requests cannot be merged until marked ready.",
+      noteType: "highlight",
+      learnerComment: "Persisted across restart check",
+    });
+    session1.store.db.close();
+
+    // 2. Second server session against the same SQLite file: verify idempotent seed & state preservation
+    const session2 = new WorkspaceService(persistentDbPath);
+    const state2 = session2.getWorkspaceState();
+    const branchNode = state2.concepts.find((c) => c.id === "CON-BRANCH-ISOLATION");
+    assert.equal(branchNode?.competencyState.currentLevel, "working_knowledge");
+    assert.ok(
+      state2.highlightsAndNotes.some(
+        (n) => n.learnerComment === "Persisted across restart check"
+      )
+    );
+
+    // Verify subsequent writes in Session 2 do not collide with Session 1 primary keys
+    const note2 = session2.addWorkspaceNote({
+      sourceChunkId: "CHK-SRC-T1-GH-PR-1",
+      selectionText: "Second session highlight",
+      noteType: "highlight",
+      learnerComment: "No ID collision after restart",
+    });
+    assert.ok(note2.savedNote.noteId);
+    session2.store.db.close();
+
+    // 3. Verify loadDotEnvIfPresent parses key=value lines cleanly
+    const sampleEnvPath = path.resolve(scratchDir, "sample_test.env");
+    fs.writeFileSync(
+      sampleEnvPath,
+      "# Comment line\nTEST_LEARNINGTOOL_ENV_VAR=\"verified_dotenv_value\"\n",
+      "utf8"
+    );
+    const parsedEnv = loadDotEnvIfPresent(sampleEnvPath);
+    assert.equal(parsedEnv.TEST_LEARNINGTOOL_ENV_VAR, "verified_dotenv_value");
   });
 });

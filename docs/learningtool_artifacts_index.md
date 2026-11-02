@@ -3,11 +3,11 @@ project: learningtool
 topic:   artifacts
 type:    index
 status:  active
-version: "08"
+version: "09"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R9
+r_id:    R11
 ---
 
 # Artifact Index — learningtool
@@ -20,8 +20,8 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 
 | Artifact | Type | Status | Version | R## | Summary |
 |---|---|---|---|---|---|
-| `docs/learningtool_artifacts_index.md` | index | active | 08 | R9 | This file — register of project artifacts |
-| `docs/learningtool_handoff.md` | handoff | active | 06 | R9 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
+| `docs/learningtool_artifacts_index.md` | index | active | 09 | R11 | This file — register of project artifacts |
+| `docs/learningtool_handoff.md` | handoff | active | 07 | R11 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
 | `scripts/learningtool_scripts_index.md` | index | active | 03 | R8 | Script inventory (`40_workspace.md` §4) |
 | `docs/learningtool_phase0-benchmark_review.md` | review | active | 01 | R3 | Completed Phase 0 Gemini Notebook Behavioral Benchmark across all 32 items (`A1–A17`, `B1–B9`, `C1–C6`) with observations `0.1–0.48`, §44 traceability, and 6 proposed design refinements |
 | `docs/learningtool_phase0-stimulus_tests.md` | tests | active | 01 | R3 | Deterministic Tier 1–4 Git/GitHub stimulus corpus and 5-run multi-assertion test specification for Phase 0 and V1 acceptance testing |
@@ -42,3 +42,4 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 | 06 | 2026-11-01 | antigravity | R7 | Updated `docs/learningtool_handoff.md` (`v04`) after completing and verifying `Slice 1B` (dynamic Goal Creation Interview, PDF/source ingestion pipeline, inline reader popovers & §15B voice equivalence) |
 | 07 | 2026-11-01 | antigravity | R8 | Registered `data/supabase_migration_v1.sql` and updated `scripts/learningtool_scripts_index.md` (`v03`) and `docs/learningtool_handoff.md` (`v05`) after completing `Slice 1C` (Live Gemini Provider & Supabase migration bundle) |
 | 08 | 2026-11-01 | antigravity | R9 | Updated `docs/learningtool_handoff.md` (`v06`) before launching the local 3-Pane Workspace server (`http://127.0.0.1:3000`) for interactive browser UAT |
+| 09 | 2026-11-01 | antigravity | R11 | Updated `docs/learningtool_handoff.md` (`v07`) after enabling persistent SQLite disk storage (`data/learningtool.db`) and `.env` configuration |

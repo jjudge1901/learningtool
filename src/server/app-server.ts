@@ -4,11 +4,50 @@
  * and `node:sqlite` (`DatabaseSync`) with zero external dependencies required.
  */
 
+import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { dispatchWorkspaceAction } from "../app/api/workspace/[action]/route.ts";
 import { resolveWorkspacePage } from "../app/workspace/[goalId]/page-controller.ts";
+import { GeminiLLMProvider } from "../lib/llm/gemini-provider.ts";
 import { WorkspaceService } from "./workspace-service.ts";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT_ROOT = path.resolve(__dirname, "../..");
+
+export function loadDotEnvIfPresent(
+  envPath = path.resolve(PROJECT_ROOT, ".env")
+): Record<string, string> {
+  const loaded: Record<string, string> = {};
+  if (!fs.existsSync(envPath)) {
+    return loaded;
+  }
+  const raw = fs.readFileSync(envPath, "utf8");
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) {
+      continue;
+    }
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx <= 0) {
+      continue;
+    }
+    const key = trimmed.slice(0, eqIdx).trim();
+    let val = trimmed.slice(eqIdx + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    loaded[key] = val;
+    if (process.env[key] === undefined) {
+      process.env[key] = val;
+    }
+  }
+  return loaded;
+}
 
 async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
@@ -102,13 +141,27 @@ const isMain =
   fileURLToPath(import.meta.url).toLowerCase() === process.argv[1].toLowerCase();
 
 if (isMain) {
+  loadDotEnvIfPresent();
   const port = Number(process.env.PORT ?? 3000);
-  const dbPath = process.env.LEARNINGTOOL_DB ?? ":memory:";
+  const defaultDbPath = path.resolve(PROJECT_ROOT, "data/learningtool.db");
+  const dbPath = process.env.LEARNINGTOOL_DB ?? defaultDbPath;
+  if (dbPath !== ":memory:") {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  }
   const service = new WorkspaceService(dbPath);
+  const isLiveGemini =
+    service.llm instanceof GeminiLLMProvider && service.llm.isConfiguredWithApiKey();
   const server = createWorkspaceHttpServer(service);
   server.listen(port, "127.0.0.1", () => {
     console.log(
       `Adaptive Mastery 3-Pane Workspace listening at http://127.0.0.1:${port}/workspace/GOAL-GIT-PR-01`
+    );
+    console.log(
+      `[Runtime] SQLite Storage: ${dbPath} | LLM Mode: ${
+        isLiveGemini
+          ? "Live Gemini (gemini-2.5-flash / gemini-2.5-pro)"
+          : "Deterministic Rubric Fallback (set GEMINI_API_KEY in .env to enable live Gemini)"
+      }`
     );
   });
 }

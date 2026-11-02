@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "06"
+version: "07"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R9
+r_id:    R11
 ---
 
 # learningtool — Handoff
 
-## Current State — R9 · 2026-11-01 22:15 · antigravity
-Goal:       Commit `R9` continuity state and launch the local 3-Pane Workspace server (`node src/server/app-server.ts` at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`) outside the sandbox for interactive browser UAT.
-State:      Complete V1 + Production Adapter Layer (`Slice 1A.1` + `Slice 1A.2` + `Slice 1B` + `Slice 1C`) committed and verified (`15/15` tests across `4` suites passing); local UAT server running on `http://127.0.0.1:3000`.
-Files:      `src/server/app-server.ts`, `src/server/workspace-service.ts`, `src/ui/workspace-renderer.ts`, `src/engine/goal-orchestrator.ts`, `src/engine/source-pipeline.ts`, `src/lib/llm/gemini-provider.ts`, `data/supabase_migration_v1.sql`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
-Next step:  Conduct interactive browser UAT at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` across the 4 UAT domains (Git/GitHub PRs, Python CLI, AV/DSP Q-SYS, and PMI/PMP) or run `/handoff` when finished.
+## Current State — R11 · 2026-11-01 22:25 · antigravity
+Goal:       Enable persistent SQLite disk storage (`data/learningtool.db`), idempotent startup seeding across restarts (`src/db/seed-git-goal.ts`), non-colliding ID counters (`src/server/workspace-service.ts`), and zero-dependency `.env` / `GEMINI_API_KEY` loading (`src/server/app-server.ts` + `.env.example`), then restart the live UAT server.
+State:      Complete V1 + Production Adapter Layer + Persistent Disk Storage (`data/learningtool.db`) verified across `16/16` tests in `4` suites; live UAT server running on `http://127.0.0.1:3000` backed by `data/learningtool.db`.
+Files:      `src/server/app-server.ts`, `src/db/seed-git-goal.ts`, `src/server/workspace-service.ts`, `.env.example`, `.gitignore`, `tests/slice1c-gemini-and-supabase.test.ts`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
+Next step:  Test the live workspace at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` (progress now persists to `data/learningtool.db`), optionally copy `.env.example` to `.env` with `GEMINI_API_KEY`, or close out with `/handoff`.
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`).
 
@@ -29,5 +29,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-01] | R7 | Implement `Slice 1B` (`GoalOrchestrator` with §33 UAT templates + `detectCycles()` DAG validation + Human-in-the-Loop syllabus confirmation card; `SourceAcquisitionPipeline` with SHA-256 deduplicated direct uploads, `#anchor` heading chunking, Google Search URL blocking, and Tier 3 `pending_learner` approval gating; inline §25 reader selection popovers; and §15B `normalizeVoiceTranscript` voice modality equivalence) verified by `tests/slice1b-ingestion-and-voice.test.ts` | Ruled out auto-trusting Tier 3 community blogs without learner confirmation or grading raw voice disfluencies without normalization.
 - [2026-11-01] | R8 | Implement `Slice 1C` (`GeminiLLMProvider` with strict `responseSchema` JSON generation for `gemini-2.5-pro` and `gemini-2.5-flash`, `google.com/search` link stripping, and automatic `DeterministicRubricProvider` fallback when `GEMINI_API_KEY` is unset; plus `scripts/export_supabase_migration.ts` generating `data/supabase_migration_v1.sql` with `pgvector` HNSW, GIN FTS, Auth RLS policies, and `record_turn_and_recompute_route` stored procedure) verified by `tests/slice1c-gemini-and-supabase.test.ts` | Ruled out requiring live external credentials during local/CI test runs while ensuring 1-command production readiness for Gemini and Supabase.
 - [2026-11-01] | R9 | Launch the local 3-Pane Workspace server (`node src/server/app-server.ts` on `http://127.0.0.1:3000`) outside the sandbox (`BypassSandbox: true`) for interactive browser UAT | Required by Windows sandbox loopback isolation so the user's browser can reach `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`.
+- [2026-11-01] | R11 | Default `src/server/app-server.ts` to persistent SQLite disk storage (`data/learningtool.db`, ignored by `.gitignore`) with idempotent `seedGitLearningEnvironment` startup checks and built-in `.env` loading (`loadDotEnvIfPresent`) | Ruled out ephemeral `:memory:` default on standalone server launches so learner turns, notes, and goals survive server restarts.
 
 ## Corrections

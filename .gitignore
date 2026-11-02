@@ -7,10 +7,14 @@ scratch/*
 # Secrets & credentials (10_execution.md §5)
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 
-# Runtime & OS
+# Runtime SQLite databases & OS
+data/*.db
+data/*.db-wal
+data/*.db-shm
 __pycache__/
 *.pyc
 node_modules/

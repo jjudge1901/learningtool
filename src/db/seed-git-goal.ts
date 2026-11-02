@@ -28,6 +28,19 @@ export function seedGitLearningEnvironment(
   const primaryGoalId = "GOAL-GIT-PROFICIENCY";
   const sourceSetId = "SSET-GIT-CORE";
 
+  const existingUser = store.db
+    .prepare(`SELECT id FROM users WHERE id = ?`)
+    .get(userId) as { id: string } | undefined;
+
+  if (existingUser) {
+    return {
+      userId,
+      primaryGoalId,
+      sourceSetId,
+      fixtureData,
+    };
+  }
+
   store.transaction(() => {
     // 1. Seed User with Audio-DSP prior-domain background note (Phase 0 0.15)
     store.db
