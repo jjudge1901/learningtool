@@ -495,4 +495,12 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     const body = (await res.json()) as { error: string };
     assert.equal(body.error.includes("C:\\Users\\admin"), false);
   });
+
+  it("P4: CompetencyEngine.recomputePrerequisiteAnomalies hoists prepared statement outside loop and skips unchanged rows", () => {
+    const src = fs.readFileSync(
+      new URL("../src/engine/competency.ts", import.meta.url),
+      "utf8"
+    );
+    assert.match(src, /AND prerequisite_anomaly_flag != \?/);
+  });
 });

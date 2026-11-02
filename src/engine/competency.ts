@@ -335,15 +335,16 @@ export class CompetencyEngine {
       }
     }
 
+    const updateAnomalyStmt = this.store.db.prepare(
+      `UPDATE learner_competency_state
+          SET prerequisite_anomaly_flag = ?
+        WHERE user_id = ? AND target_type = 'concept' AND target_id = ?
+          AND prerequisite_anomaly_flag != ?`
+    );
+
     for (const st of states) {
       const isAnomaly = anomalyConcepts.has(st.target_id) ? 1 : 0;
-      this.store.db
-        .prepare(
-          `UPDATE learner_competency_state
-              SET prerequisite_anomaly_flag = ?
-            WHERE user_id = ? AND target_type = 'concept' AND target_id = ?`
-        )
-        .run(isAnomaly, userId, st.target_id);
+      updateAnomalyStmt.run(isAnomaly, userId, st.target_id, isAnomaly);
     }
   }
 
