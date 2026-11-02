@@ -3,11 +3,11 @@ project: learningtool
 topic:   artifacts
 type:    index
 status:  active
-version: "09"
+version: "10"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R11
+r_id:    R13
 ---
 
 # Artifact Index — learningtool
@@ -20,12 +20,12 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 
 | Artifact | Type | Status | Version | R## | Summary |
 |---|---|---|---|---|---|
-| `docs/learningtool_artifacts_index.md` | index | active | 09 | R11 | This file — register of project artifacts |
-| `docs/learningtool_handoff.md` | handoff | active | 07 | R11 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
+| `docs/learningtool_artifacts_index.md` | index | active | 10 | R13 | This file — register of project artifacts |
+| `docs/learningtool_handoff.md` | handoff | active | 08 | R13 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
 | `scripts/learningtool_scripts_index.md` | index | active | 03 | R8 | Script inventory (`40_workspace.md` §4) |
 | `docs/learningtool_phase0-benchmark_review.md` | review | active | 01 | R3 | Completed Phase 0 Gemini Notebook Behavioral Benchmark across all 32 items (`A1–A17`, `B1–B9`, `C1–C6`) with observations `0.1–0.48`, §44 traceability, and 6 proposed design refinements |
 | `docs/learningtool_phase0-stimulus_tests.md` | tests | active | 01 | R3 | Deterministic Tier 1–4 Git/GitHub stimulus corpus and 5-run multi-assertion test specification for Phase 0 and V1 acceptance testing |
-| `docs/learningtool_design_plan.md` | plan | active | 02 | R5 | §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` pre-code design plan (`Slice 1A.1`, `Slice 1A.2`, `Slice 1B` & `Slice 1C` all implemented and verified) |
+| `docs/learningtool_design_plan.md` | plan | active | 03 | R13 | §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` pre-code design plan (`Slice 1A.1`, `Slice 1A.2`, `Slice 1B` & `Slice 1C` implemented and verified; `0` open flags) |
 | `data/supabase_migration_v1.sql` | schema | active | 01 | R8 | Standalone Supabase PostgreSQL + `pgvector` (`vector(768)` HNSW) + GIN FTS + Auth RLS + `record_turn_and_recompute_route` stored procedure migration bundle |
 
 ---
@@ -43,3 +43,4 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 | 07 | 2026-11-01 | antigravity | R8 | Registered `data/supabase_migration_v1.sql` and updated `scripts/learningtool_scripts_index.md` (`v03`) and `docs/learningtool_handoff.md` (`v05`) after completing `Slice 1C` (Live Gemini Provider & Supabase migration bundle) |
 | 08 | 2026-11-01 | antigravity | R9 | Updated `docs/learningtool_handoff.md` (`v06`) before launching the local 3-Pane Workspace server (`http://127.0.0.1:3000`) for interactive browser UAT |
 | 09 | 2026-11-01 | antigravity | R11 | Updated `docs/learningtool_handoff.md` (`v07`) after enabling persistent SQLite disk storage (`data/learningtool.db`) and `.env` configuration |
+| 10 | 2026-11-01 | antigravity | R13 | Updated `docs/learningtool_design_plan.md` (`v03`) and `docs/learningtool_handoff.md` (`v08`) after owner confirmed Year-1 concurrency (`<=15`) and manual size (`<=100 MB`) baseline (`0` open flags remaining) |

@@ -3,11 +3,11 @@ project: learningtool
 topic:   design
 type:    plan
 status:  active
-version: "02"
+version: "03"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R5
+r_id:    R13
 ---
 
 # Adaptive Learning Platform (`learningtool`) — Architecture & Implementation Proposal (`/kickoff_eng_review`)
@@ -27,7 +27,7 @@ r_id:    R5
 - **Scale:**
   - **Now:** 1 primary user + 5–20 UAT testers (<1 GB data, ~50–200 study sessions/month).
   - **In 1 Year:** <100 users, <10 GB of source documents, <2,000 sessions/month.
-  - `[ASSUMPTION]` Peak concurrent active study sessions at Year-1 scale is <=15 concurrent users, and individual uploaded reference manuals (e.g., PMBOK, Q-SYS, CTS-D PDFs) are <=100 MB per file.
+  - **Confirmed Year-1 Concurrency & File Ceiling (`R13`):** Peak concurrent active study sessions at Year-1 scale is <=15 concurrent users, and individual uploaded reference manuals (e.g., PMBOK, Q-SYS, CTS-D PDFs) are <=100 MB per file.
 
 ---
 
@@ -214,3 +214,4 @@ An independent critic subagent ([conversation 77247738-fe01-4426-a70f-511a4fb000
 |---|---|---|---|---|
 | 01 | 2026-11-01 | antigravity | R4 | Created — complete §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` design plan incorporating independent `steel_and_straw_men` stress-test revisions |
 | 02 | 2026-11-01 | antigravity | R5 | Approved by owner (`status: active`) and launched `Slice 1A.1` implementation |
+| 03 | 2026-11-01 | antigravity | R13 | Owner confirmed Year-1 concurrency (`<=15` concurrent users) and PDF upload size (`<=100 MB`) baseline on line 30 (`0` open flags remaining) |

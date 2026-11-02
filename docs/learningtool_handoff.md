@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "07"
+version: "08"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R11
+r_id:    R13
 ---
 
 # learningtool — Handoff
 
-## Current State — R11 · 2026-11-01 22:25 · antigravity
-Goal:       Enable persistent SQLite disk storage (`data/learningtool.db`), idempotent startup seeding across restarts (`src/db/seed-git-goal.ts`), non-colliding ID counters (`src/server/workspace-service.ts`), and zero-dependency `.env` / `GEMINI_API_KEY` loading (`src/server/app-server.ts` + `.env.example`), then restart the live UAT server.
-State:      Complete V1 + Production Adapter Layer + Persistent Disk Storage (`data/learningtool.db`) verified across `16/16` tests in `4` suites; live UAT server running on `http://127.0.0.1:3000` backed by `data/learningtool.db`.
-Files:      `src/server/app-server.ts`, `src/db/seed-git-goal.ts`, `src/server/workspace-service.ts`, `.env.example`, `.gitignore`, `tests/slice1c-gemini-and-supabase.test.ts`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
-Next step:  Test the live workspace at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` (progress now persists to `data/learningtool.db`), optionally copy `.env.example` to `.env` with `GEMINI_API_KEY`, or close out with `/handoff`.
+## Current State — R13 · 2026-11-01 22:32 · antigravity
+Goal:       Resolve the final open `[ASSUMPTION]` flag on line 30 of `docs/learningtool_design_plan.md` per owner confirmation (`<= 15` peak concurrent users and `<= 100 MB` max manual upload size) and log the locked decision (`0` open flags remaining).
+State:      Complete V1 + Production Adapter Layer + Persistent Disk Storage (`data/learningtool.db`) verified across `16/16` tests in `4` suites with `0` open flags across the entire repository; live UAT server running on `http://127.0.0.1:3000`.
+Files:      `docs/learningtool_design_plan.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
+Next step:  Continue interactive browser UAT at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` or run `/handoff` to close the session.
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`).
 
@@ -30,5 +30,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-01] | R8 | Implement `Slice 1C` (`GeminiLLMProvider` with strict `responseSchema` JSON generation for `gemini-2.5-pro` and `gemini-2.5-flash`, `google.com/search` link stripping, and automatic `DeterministicRubricProvider` fallback when `GEMINI_API_KEY` is unset; plus `scripts/export_supabase_migration.ts` generating `data/supabase_migration_v1.sql` with `pgvector` HNSW, GIN FTS, Auth RLS policies, and `record_turn_and_recompute_route` stored procedure) verified by `tests/slice1c-gemini-and-supabase.test.ts` | Ruled out requiring live external credentials during local/CI test runs while ensuring 1-command production readiness for Gemini and Supabase.
 - [2026-11-01] | R9 | Launch the local 3-Pane Workspace server (`node src/server/app-server.ts` on `http://127.0.0.1:3000`) outside the sandbox (`BypassSandbox: true`) for interactive browser UAT | Required by Windows sandbox loopback isolation so the user's browser can reach `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`.
 - [2026-11-01] | R11 | Default `src/server/app-server.ts` to persistent SQLite disk storage (`data/learningtool.db`, ignored by `.gitignore`) with idempotent `seedGitLearningEnvironment` startup checks and built-in `.env` loading (`loadDotEnvIfPresent`) | Ruled out ephemeral `:memory:` default on standalone server launches so learner turns, notes, and goals survive server restarts.
+- [2026-11-01] | R13 | Confirm Year-1 concurrency (`<= 15` concurrent active study sessions) and reference manual upload ceiling (`<= 100 MB` per PDF) in `docs/learningtool_design_plan.md` (`v03`) | Confirms single-database synchronous graph traversal (`<2 ms`) and direct-to-storage upload sizing without extra queue/cache infrastructure in V1.
 
 ## Corrections
