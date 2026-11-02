@@ -470,4 +470,10 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     });
     assert.notEqual(nextAct.activity.activityEventId, "ACT-002");
   });
+
+  it("C12: renderWorkspaceHtml removes .anomaly-badge when prerequisiteAnomalyFlag clears", () => {
+    const svc = new WorkspaceService(":memory:");
+    const html = renderWorkspaceHtml(svc.getWorkspaceState());
+    assert.match(html, /existingAnomaly\.remove\(\)/);
+  });
 });

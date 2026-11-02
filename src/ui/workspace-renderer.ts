@@ -1098,14 +1098,19 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
             badge.className = "level-badge level-" + con.competencyState.currentLevel;
           }
           const card = document.getElementById("concept-card-" + con.id);
-          if (card && con.competencyState.prerequisiteAnomalyFlag) {
-            if (!card.querySelector(".anomaly-badge")) {
-              const meta = card.querySelector(".node-meta");
-              const span = document.createElement("span");
-              span.className = "flag-badge anomaly-badge";
-              span.setAttribute("data-testid", "anomaly-" + con.id);
-              span.textContent = "Prerequisite Anomaly (0.18)";
-              meta.appendChild(span);
+          if (card) {
+            const existingAnomaly = card.querySelector(".anomaly-badge");
+            if (con.competencyState.prerequisiteAnomalyFlag) {
+              if (!existingAnomaly) {
+                const meta = card.querySelector(".node-meta");
+                const span = document.createElement("span");
+                span.className = "flag-badge anomaly-badge";
+                span.setAttribute("data-testid", "anomaly-" + con.id);
+                span.textContent = "Prerequisite Anomaly (0.18)";
+                meta.appendChild(span);
+              }
+            } else if (existingAnomaly) {
+              existingAnomaly.remove();
             }
           }
         });
