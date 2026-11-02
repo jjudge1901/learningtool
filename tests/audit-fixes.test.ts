@@ -318,4 +318,16 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     });
     assert.notEqual(secondUpload.ingestedSource.sourceId, "SRC-T3-PY-PACKAGING-BLOG");
   });
+
+  it("P1: schema.sql defines secondary indexes on hot foreign keys", () => {
+    const svc = new WorkspaceService(":memory:");
+    const indexes = svc.store.db
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'`)
+      .all() as Array<{ name: string }>;
+    const names = indexes.map((i) => i.name);
+    assert.ok(names.includes("idx_source_chunks_source_id"));
+    assert.ok(names.includes("idx_activity_events_user_goal"));
+    assert.ok(names.includes("idx_evidence_obs_user_concept"));
+    assert.ok(names.includes("idx_route_revisions_goal_ver"));
+  });
 });
