@@ -49,10 +49,18 @@ export function loadDotEnvIfPresent(
   return loaded;
 }
 
+const MAX_BODY_BYTES = 1_048_576;
+
 async function readRawBody(req: http.IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
+  let totalBytes = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.byteLength;
+    if (totalBytes > MAX_BODY_BYTES) {
+      throw new Error("Payload Too Large: request body exceeds 1 MB limit.");
+    }
+    chunks.push(buf);
   }
   return Buffer.concat(chunks).toString("utf8");
 }
@@ -86,6 +94,15 @@ export async function handleWorkspaceHttpRequest(
       let body: Record<string, unknown> = {};
       if (request.method === "POST") {
         const rawText = (await request.text()).trim();
+        if (Buffer.byteLength(rawText, "utf8") > MAX_BODY_BYTES) {
+          return new Response(
+            JSON.stringify({ error: "Payload Too Large: request body exceeds 1 MB limit." }),
+            {
+              status: 413,
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+            }
+          );
+        }
         if (rawText.length > 0) {
           let parsed: unknown;
           try {

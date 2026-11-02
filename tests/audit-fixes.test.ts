@@ -362,4 +362,18 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     );
     assert.match(src, /type SeededGitEnvironment/);
   });
+
+  it("X4: handleWorkspaceHttpRequest rejects POST bodies exceeding 1 MB with HTTP 413", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const hugeBody = JSON.stringify({ data: "x".repeat(1_050_000) });
+    const res = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1:3000/api/workspace/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: hugeBody,
+      }),
+      svc
+    );
+    assert.equal(res.status, 413);
+  });
 });
