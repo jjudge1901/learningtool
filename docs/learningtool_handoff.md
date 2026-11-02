@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "05"
+version: "06"
 created: 2026-11-01
 updated: 2026-11-01
 tool:    antigravity
-r_id:    R8
+r_id:    R9
 ---
 
 # learningtool — Handoff
 
-## Current State — R8 · 2026-11-01 22:12 · antigravity
-Goal:       Implement `Slice 1C` (`src/lib/llm/gemini-provider.ts` production `gemini-2.5-flash` / `gemini-2.5-pro` structured-output adapter with `DeterministicRubricProvider` fallback and `scripts/export_supabase_migration.ts` generating `data/supabase_migration_v1.sql`) and verify with `tests/slice1c-gemini-and-supabase.test.ts`.
-State:      Complete V1 + Production Adapter Layer (`Slice 1A.1` + `Slice 1A.2` + `Slice 1B` + `Slice 1C`) implemented and verified across all 4 test suites (`15/15` tests passing, `0` failures).
-Files:      `src/lib/llm/gemini-provider.ts`, `scripts/export_supabase_migration.ts`, `data/supabase_migration_v1.sql`, `tests/slice1c-gemini-and-supabase.test.ts`, `src/server/workspace-service.ts`, `package.json`, `scripts/learningtool_scripts_index.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
-Next step:  Await owner decision on whether to launch the local 3-Pane Workspace server (`npm start` at `http://127.0.0.1:3000`) for interactive browser UAT or wrap up the session with `/handoff`.
+## Current State — R9 · 2026-11-01 22:15 · antigravity
+Goal:       Commit `R9` continuity state and launch the local 3-Pane Workspace server (`node src/server/app-server.ts` at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`) outside the sandbox for interactive browser UAT.
+State:      Complete V1 + Production Adapter Layer (`Slice 1A.1` + `Slice 1A.2` + `Slice 1B` + `Slice 1C`) committed and verified (`15/15` tests across `4` suites passing); local UAT server running on `http://127.0.0.1:3000`.
+Files:      `src/server/app-server.ts`, `src/server/workspace-service.ts`, `src/ui/workspace-renderer.ts`, `src/engine/goal-orchestrator.ts`, `src/engine/source-pipeline.ts`, `src/lib/llm/gemini-provider.ts`, `data/supabase_migration_v1.sql`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
+Next step:  Conduct interactive browser UAT at `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` across the 4 UAT domains (Git/GitHub PRs, Python CLI, AV/DSP Q-SYS, and PMI/PMP) or run `/handoff` when finished.
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`).
 
@@ -28,5 +28,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-01] | R6 | Implement `Slice 1A.2` using a shared Web-Standard `Request -> Response` handler (`handleWorkspaceHttpRequest`), Next.js App Router dynamic routes (`src/app/workspace/[goalId]/page.tsx` and `src/app/api/workspace/[action]/route.ts`), and a zero-dependency Node 24 HTTP server (`src/server/app-server.ts`) verified by `tests/slice1a2-workspace-ui.test.ts` | Ruled out requiring external runtime packages before verifying the full 3-pane UI and API loop inside the standard sandbox.
 - [2026-11-01] | R7 | Implement `Slice 1B` (`GoalOrchestrator` with §33 UAT templates + `detectCycles()` DAG validation + Human-in-the-Loop syllabus confirmation card; `SourceAcquisitionPipeline` with SHA-256 deduplicated direct uploads, `#anchor` heading chunking, Google Search URL blocking, and Tier 3 `pending_learner` approval gating; inline §25 reader selection popovers; and §15B `normalizeVoiceTranscript` voice modality equivalence) verified by `tests/slice1b-ingestion-and-voice.test.ts` | Ruled out auto-trusting Tier 3 community blogs without learner confirmation or grading raw voice disfluencies without normalization.
 - [2026-11-01] | R8 | Implement `Slice 1C` (`GeminiLLMProvider` with strict `responseSchema` JSON generation for `gemini-2.5-pro` and `gemini-2.5-flash`, `google.com/search` link stripping, and automatic `DeterministicRubricProvider` fallback when `GEMINI_API_KEY` is unset; plus `scripts/export_supabase_migration.ts` generating `data/supabase_migration_v1.sql` with `pgvector` HNSW, GIN FTS, Auth RLS policies, and `record_turn_and_recompute_route` stored procedure) verified by `tests/slice1c-gemini-and-supabase.test.ts` | Ruled out requiring live external credentials during local/CI test runs while ensuring 1-command production readiness for Gemini and Supabase.
+- [2026-11-01] | R9 | Launch the local 3-Pane Workspace server (`node src/server/app-server.ts` on `http://127.0.0.1:3000`) outside the sandbox (`BypassSandbox: true`) for interactive browser UAT | Required by Windows sandbox loopback isolation so the user's browser can reach `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`.
 
 ## Corrections
