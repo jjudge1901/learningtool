@@ -53,6 +53,19 @@ export interface CitationMarker {
   directUrlWithAnchor: string;
 }
 
+export function formatChunksToCitations(
+  chunks: SocraticTurnInput["sourceChunks"]
+): CitationMarker[] {
+  return chunks.map((chk) => ({
+    chunkId: chk.chunkId,
+    sourceTitle: chk.sourceTitle,
+    publisher: chk.publisher,
+    trustTier: chk.trustTier,
+    sectionHeading: chk.sectionHeading,
+    directUrlWithAnchor: `${chk.canonicalUrl}#${chk.anchorSlug}`,
+  }));
+}
+
 export interface SocraticTurnOutput {
   modelUsed: "gemini-2.5-flash" | "gemini-2.5-pro";
   tutorMessage: string;
@@ -228,14 +241,7 @@ export class DeterministicRubricProvider implements LLMProvider {
     const startMs = performance.now();
 
     // Build progressive-disclosure direct citations (§26.1 — never a Google search link!)
-    const citations: CitationMarker[] = input.sourceChunks.map((chk) => ({
-      chunkId: chk.chunkId,
-      sourceTitle: chk.sourceTitle,
-      publisher: chk.publisher,
-      trustTier: chk.trustTier,
-      sectionHeading: chk.sectionHeading,
-      directUrlWithAnchor: `${chk.canonicalUrl}#${chk.anchorSlug}`,
-    }));
+    const citations: CitationMarker[] = formatChunksToCitations(input.sourceChunks);
 
     const surfacedConflictNote =
       input.conflictNotes.length > 0 ? input.conflictNotes.join(" | ") : null;

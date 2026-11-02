@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { GeminiLLMProvider } from "../src/lib/llm/gemini-provider.ts";
+import * as providerMod from "../src/lib/llm/provider.ts";
 import { handleWorkspaceHttpRequest } from "../src/server/app-server.ts";
 import { WorkspaceService } from "../src/server/workspace-service.ts";
 import { renderWorkspaceHtml } from "../src/ui/workspace-renderer.ts";
@@ -475,5 +476,9 @@ describe("Audit Fixes Verification Suite (/fix_code all)", () => {
     const svc = new WorkspaceService(":memory:");
     const html = renderWorkspaceHtml(svc.getWorkspaceState());
     assert.match(html, /existingAnomaly\.remove\(\)/);
+  });
+
+  it("S9: provider.ts exports shared formatChunksToCitations helper used by LLM providers", () => {
+    assert.equal(typeof (providerMod as Record<string, unknown>).formatChunksToCitations, "function");
   });
 });

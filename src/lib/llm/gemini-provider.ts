@@ -12,6 +12,7 @@
 import {
   type CitationMarker,
   DeterministicRubricProvider,
+  formatChunksToCitations,
   type LLMProvider,
   type SocraticTurnInput,
   type SocraticTurnOutput,
@@ -337,16 +338,9 @@ export class GeminiLLMProvider implements LLMProvider {
           ? input.sourceChunks.filter((c) => selectedSet.has(c.chunkId))
           : input.sourceChunks;
 
-      const citations: CitationMarker[] = (
+      const citations: CitationMarker[] = formatChunksToCitations(
         matchedChunks.length > 0 ? matchedChunks : input.sourceChunks
-      ).map((chk) => ({
-        chunkId: chk.chunkId,
-        sourceTitle: chk.sourceTitle,
-        publisher: chk.publisher,
-        trustTier: chk.trustTier,
-        sectionHeading: chk.sectionHeading,
-        directUrlWithAnchor: `${chk.canonicalUrl}#${chk.anchorSlug}`,
-      }));
+      );
 
       const surfacedConflictNote =
         input.conflictNotes.length > 0 ? input.conflictNotes.join(" | ") : null;
