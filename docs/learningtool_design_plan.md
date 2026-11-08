@@ -3,11 +3,11 @@ project: learningtool
 topic:   design
 type:    plan
 status:  active
-version: "03"
+version: "04"
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-08
 tool:    antigravity
-r_id:    R13
+r_id:    R29
 ---
 
 # Adaptive Learning Platform (`learningtool`) — Architecture & Implementation Proposal (`/kickoff_eng_review`)
@@ -15,7 +15,7 @@ r_id:    R13
 **Spec Reference:** [adaptive_learning_platform_handoff_spec_v2.3.md](file:///C:/Users/jjudg/Documents/Codex/2026-09-19/referenced-chatgpt-conversation-this-is-an/outputs/adaptive_learning_platform_handoff_spec_v2.3.md) (§1–46.1)  
 **Phase 0 Benchmark Input:** [learningtool_phase0-benchmark_review.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/docs/learningtool_phase0-benchmark_review.md) (`32/32` items, observations `0.1–0.48`)  
 **V1 Behavioral Test Suite:** [phase0_git_fixtures.json](file:///c:/Users/jjudg/.gemini/projects/learningtool/data/phase0_git_fixtures.json) & [learningtool_phase0-stimulus_tests.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/docs/learningtool_phase0-stimulus_tests.md)  
-**Independent Critic Transcript:** [conversation 77247738-fe01-4426-a70f-511a4fb0008e](conversation://77247738-fe01-4426-a70f-511a4fb0008e)
+**Independent Critic Transcripts:** [conversation 77247738-fe01-4426-a70f-511a4fb0008e](conversation://77247738-fe01-4426-a70f-511a4fb0008e) (`Slice 1`), [conversation b733f9c5-a16c-41d9-8046-a4dd09353f10](conversation://b733f9c5-a16c-41d9-8046-a4dd09353f10) (`Slice 2`)
 
 ---
 
@@ -203,9 +203,111 @@ An independent critic subagent ([conversation 77247738-fe01-4426-a70f-511a4fb000
 
 ---
 
-## Pass 6 — Deliver & Approval Gate 📄
+## Pass 6 — Deliver & Approval Gate (`Slice 1` — Completed `R5–R22`) 📄
 
 **The epistemic separation of Activity History, Evidence History, and Current Learner State inside a single Next.js + Supabase PostgreSQL monolith is conditionally viable and de-risked into `Slice 1A` (Headless Engine + Seeded Git/GitHub Loop) and `Slice 1B`, waiting only on your approval to build `Slice 1A`.**
+
+---
+
+# Part II — `Slice 2` (`/kickoff_eng_review` for Gaps `G1–G5`: Live AI Goal/DAG Synthesis, Binary PDF/Web Ingestion, Multi-User Isolation & UAT Telemetry)
+
+**Baseline State Entering `Slice 2` (`R29`):** `Slices 1A.1, 1A.2, 1B, 1C` and 27 `/fix_code all` remediations are complete and verified (`42/42` tests passing across 5 suites at commit `f469453`). `Part II` designs the 5 remaining gaps (`G1–G5`) to bridge `learningtool` from a single-user, template-seeded local prototype to a live, arbitrary-topic, multi-user UAT platform.
+
+---
+
+## `Slice 2` Pass 1 — Challenge 🧭
+
+- **Does Something Already Exist in the Repo That Does Most of This?**
+  - **Yes — `node:sqlite` in `WAL` mode already handles Year-1 concurrency (`<=15` concurrent users) in `<2 ms` without rewriting the synchronous engine into an async PostgreSQL codebase.** Attempting to replace synchronous `node:sqlite` (`DatabaseSync` in `src/db/store.ts`) with an async `pg` driver across every engine method in `CompetencyEngine`, `SyllabusRouter`, `SocraticTutorEngine`, and `GoalOrchestrator` would touch 100% of verified `Slice 1` code and break stateless serverless functions (`vercel.json`). Instead, `Slice 2` keeps `node:sqlite` (`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;`) on a single stateful Docker container (Fly.io / Render persistent volume) as the primary synchronous store, paired with an optional asynchronous write-through `SupabaseSyncBridge` (`data/supabase_migration_v1.sql`).
+- **What Are the Weakest Assumptions in a Naive `Slice 2` Build?**
+  1. **Base64-in-JSON `100 MB` PDF Uploads Will OOM-Crash a `$2–$12/mo` Container:** Sending a `100 MB` PDF as Base64 inside JSON inflates payload size by `33%` (`~133.3 MB`) and holds `400–650 MB` in V8 heap across string parsing, buffer decoding, and AST extraction. **Resolution:** Use raw binary `Content-Type: application/pdf` streaming (with metadata in `X-Upload-*` headers) and page-by-page extraction with bounded batch embeddings (`<=100` chunks per batch + automatic lexical fallback).
+  2. **Unsanitized LLM DAGs & Cross-User Concept Collisions:** `gemini-2.5-pro` can emit dangling `prerequisite_concept_id` references or self-loops (`A -> A`), and two learners synthesizing the same topic can collide on primary keys. **Resolution:** Sanitize synthesized edges (strip unknown node IDs, deduplicate edges, remove self-loops) before `detectCycles()`, namespace `capabilities` and `demonstration_criteria` by `goalId`, and use `INSERT OR IGNORE` on shared `concepts`.
+  3. **Un-Gated UAT User Switcher in Cloud Deployments:** Leaving an `x-learningtool-user` header/query switcher active in cloud mode would allow any user to impersonate another tester. **Resolution:** Hard-gate the switcher behind `AUTH_MODE=local_uat` (disabled when `AUTH_MODE=supabase_jwt`), enforce `/^[A-Za-z0-9_-]{3,64}$/` on `userId`, and cap auto-provisioned UAT users at `<=100`.
+
+---
+
+## `Slice 2` Pass 2 — Design 📐
+
+All six sections (`Components`, `Data flow`, `Data model`, `Interfaces`, `UI states`, `Running and deploying`) apply.
+
+### 1. Components & Rejected Alternatives
+1. **Arbitrary Goal & Curriculum Synthesizer (`src/engine/goal-orchestrator.ts`, `src/lib/llm/provider.ts`, `src/lib/llm/gemini-provider.ts`):**
+   - Adds `synthesizeGoalCurriculum(input)` to `LLMProvider` using `gemini-2.5-pro` strict `responseSchema` (returning 3–6 `capabilities`, 4–10 `concepts`, `concept_dependencies`, and `demonstration_criteria` with `binary_subchecks_json`), with deterministic domain synthesis fallback when `GEMINI_API_KEY` is unset.
+   - Sanitizes edges (removes self-loops and dangling `prerequisite_concept_id` references) before `detectCycles()` and consolidates `SyllabusRouter.createRelatedGoalWithKnowledgeReuse` into `GoalOrchestrator` (`S1`).
+   - *Rejected Alternative:* Free-form Markdown curriculum generation parsed with regex — rejected because unvalidated prose produces broken rubrics and dangling prerequisite IDs.
+2. **Streaming Binary PDF Extractor, Tavily Discovery & Hybrid Retrieval (`src/engine/source-pipeline.ts`):**
+   - Accepts raw `application/pdf` binary streams (`<=100 MB` ceiling on `/api/workspace/upload-source`, keeping `1 MB` on all JSON routes per `X4`), extracts headings/sections into `#anchor` chunks, queries Tavily Search API (`TAVILY_API_KEY`) for Tier 1–3 sources (with deterministic fixture fallback when unset), and computes `768`-dim `text-embedding-004` vectors (`<=100` chunks/batch with lexical fallback).
+   - *Rejected Alternative:* `100 MB` `contentBase64Pdf` inside JSON + dedicated Pinecone vector DB — rejected in Pass 5 stress test due to `400–650 MB` V8 heap OOM spikes and unnecessary `$25–$70/mo` vector DB cost for `<10,000` scoped chunks.
+3. **Gated Multi-User Session Resolver & Async Supabase Sync Bridge (`src/server/auth.ts`, `src/db/store.ts`):**
+   - Resolves `userId` per request via `AUTH_MODE=local_uat` (`x-learningtool-user` header/cookie validated against `/^[A-Za-z0-9_-]{3,64}$/`, capped at `<=100` auto-provisioned UAT users) or `AUTH_MODE=supabase_jwt` (verifying `Authorization: Bearer <jwt>` against Supabase Auth).
+   - Configures `LearningStore` with `PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;` and provides an optional non-blocking `SupabaseSyncBridge` for cloud replication.
+   - *Rejected Alternative:* Rewriting `LearningStore` and all engine classes to async `pg` and deploying `node:sqlite` to stateless Vercel (`vercel.json`) — rejected in Pass 5 because stateless serverless wipes SQLite on cold starts and an async rewrite breaks the entire verified synchronous call graph.
+4. **UAT Header Switcher & `§34` Telemetry Link (`src/ui/workspace-renderer.ts`):**
+   - Adds a UAT Learner Switcher (visible when `AUTH_MODE=local_uat`) and a pre-filled **"Report UAT Issue (§34)"** external link (`MS_FORM_BUG_URL?goalId=...&userId=...&routeVersion=...&activityId=...`).
+   - *Rejected Alternative:* Custom in-app bug reporting table and admin dashboard — prohibited by Spec `§34`.
+
+### 2. Data Flow, Data Model, Interfaces & Deployment
+- **Data Flow:** Request → `resolveRequestUser(req)` (`userId` isolated per learner) → `GoalOrchestrator.createGoalFromInterview` (live Gemini DAG synthesis → edge sanitizer → `detectCycles()` → goal-namespaced criteria insert) or `SourceAcquisitionPipeline` (raw `application/pdf` stream or Tavily search → `#anchor` chunking → batched `text-embedding-004` vectors → hybrid cosine + lexical retrieval in `SocraticTutorEngine`).
+- **Data Model Additions (`src/db/schema.sql`):**
+  - `users`: `auth_provider TEXT NOT NULL DEFAULT 'local_uat'`
+  - `learning_goals`: `synthesis_source TEXT NOT NULL DEFAULT 'template'`
+  - `source_chunks`: `embedding_json TEXT` (`float32[]` JSON in SQLite, mapped to `vector(768)` in Supabase)
+- **Deployment & 10x Scale Plan:**
+  - **At Pass 0 Scale (`<=15` concurrent users, `<10 GB` data):** Single stateful Dockerized Node 24 container (`Dockerfile` + `fly.toml` / `render.yaml`) with a mounted persistent volume (`data/learningtool.db` in `WAL` mode) at `$2–$12/mo`.
+  - **At 10x Scale (`150` concurrent users, `100 GB` PDFs):** Offload PDF parsing and batch embedding to an out-of-process worker queue and move primary transactional storage to managed Supabase PostgreSQL (`data/supabase_migration_v1.sql`).
+
+---
+
+## `Slice 2` Pass 3 — Not Building Now 🚫
+
+1. **Stateless Serverless SQLite Deployment (`vercel.json`):** Explicitly excluded per Pass 5 deal-breaker analysis because ephemeral `/tmp` storage loses SQLite WAL state across cold starts.
+2. **In-App Bug Database / Admin Portal (`§34`):** All UAT issue reporting routes through the pre-filled external `MS_FORM_BUG_URL`.
+3. **Untrusted Code Execution Containers (`§40.2`), Multi-Provider LLM Routers (`§30.1`), and Scanned Image OCR:** Deferred beyond V1.
+
+---
+
+## `Slice 2` Pass 4 — First Slice (`Slice 2A` → `Slice 2B`) 🍰
+
+### `Slice 2A` — Live AI Goal Synthesis, Streaming PDF/Web Ingestion, Hybrid Retrieval, Multi-User Isolation & `§34` UAT Telemetry
+- **Files Modified / Created:**
+  - `src/db/schema.sql` & `src/db/store.ts` — Add `WAL` + `busy_timeout` pragmas, `users.auth_provider`, `learning_goals.synthesis_source`, and `source_chunks.embedding_json`.
+  - `src/lib/llm/provider.ts` & `src/lib/llm/gemini-provider.ts` — Add `synthesizeGoalCurriculum(input)` (`gemini-2.5-pro` structured schema) and `embedTexts(texts)` (`text-embedding-004` batched `<=100` chunks with deterministic fallback).
+  - `src/engine/goal-orchestrator.ts` — Live arbitrary-topic DAG synthesis, deterministic edge sanitization (stripping dangling IDs and self-loops before `detectCycles()`), goal-scoped IDs, and `S1` consolidation.
+  - `src/engine/source-pipeline.ts` — Streaming raw `application/pdf` text/section extraction, Tavily web discovery adapter (`TAVILY_API_KEY` + offline fallback), and hybrid cosine + lexical chunk ranking.
+  - `src/server/auth.ts`, `src/server/app-server.ts`, `src/server/workspace-service.ts` — `AUTH_MODE=local_uat|supabase_jwt` user resolution (`userId` regex + `<=100` user cap), route-scoped `100 MB` binary upload limit on `/api/workspace/upload-source` (`1 MB` on JSON routes), and multi-user state isolation.
+  - `src/ui/workspace-renderer.ts` — Header UAT Learner Switcher + pre-filled `"Report UAT Issue (§34)"` link + arbitrary-topic Goal Interview support.
+  - `tests/slice2a-live-synthesis-and-uat.test.ts` — Automated test suite verifying all `Slice 2A` behaviors.
+- **Tests That Show `Slice 2A` Works:**
+  - `npm test` verifies: (1) arbitrary non-template goal synthesis via `GeminiLLMProvider` + edge sanitization + `detectCycles()` + deterministic fallback, (2) raw binary `application/pdf` extraction + Tavily discovery + hybrid embedding/lexical retrieval, (3) `100 MB` binary PDF route allowance vs. `1 MB` JSON route cap, (4) strict multi-user isolation (`USR-01` vs. `USR-02`) and `AUTH_MODE=supabase_jwt` switcher lockdown, and (5) `§34` pre-filled bug-report link in the 3-Pane UI.
+
+### `Slice 2B` — Stateful Cloud Container Packaging (`Dockerfile`, `fly.toml` / `render.yaml`) & Async `SupabaseSyncBridge`
+- Packages the Node 24 server with persistent volume configuration (`WAL` mode) and optional asynchronous write-through replication to Supabase PostgreSQL (`tests/slice2b-cloud-deployment.test.ts`).
+
+---
+
+## `Slice 2` Pass 5 — Independent Stress Test (`steel_and_straw_men`) 🛡️🔥
+
+An independent critic subagent ([conversation b733f9c5-a16c-41d9-8046-a4dd09353f10](conversation://b733f9c5-a16c-41d9-8046-a4dd09353f10)) reviewed only Pass 0 and `Slice 2` Passes 2–4.
+
+- **Subagent Verdict:** **Proceed with Conditions** (2 deal-breakers and 1 fixable flaw identified; all 3 resolved in the revised `Slice 2` design above).
+
+| Rank & Vulnerability Identified by Independent Critic (`b733f9c5`) | Severity | Changed Design? | Exact Revision Applied to `Slice 2` Passes 1–4 |
+|---|---|---|---|
+| **1. Synchronous `100 MB` Base64-in-JSON PDF Upload + In-Line Embedding OOM (`POST /api/workspace/upload-source`)** | `Deal-Breaker` | **Yes** | Replaced `contentBase64Pdf` inside JSON (`~133 MB` string + `400–650 MB` V8 heap spike) with raw binary `Content-Type: application/pdf` streaming, page-by-page extraction, and batched `text-embedding-004` (`<=100` chunks/batch with lexical fallback). |
+| **2. Unresolved Sync-to-Async Persistence & Stateless `vercel.json` SQLite Wipe** | `Deal-Breaker` | **Yes** | Dropped stateless `vercel.json`; standardized on a single stateful Docker container (Fly.io / Render persistent volume) running `node:sqlite` in `WAL` mode (`busy_timeout = 5000`), and scoped Supabase PostgreSQL in `Slice 2B` strictly as an async write-through `SupabaseSyncBridge`. |
+| **3. Unsanitized LLM DAG Edges, Cross-Goal Concept Collisions & Un-Gated `x-learningtool-user` Switcher** | `Fixable` | **Yes** | Added deterministic DAG sanitization (stripping unknown node IDs and self-loops before `detectCycles()`), goal-scoped `capabilities`/`demonstration_criteria` IDs with `INSERT OR IGNORE` on `concepts`, and hard-gated `x-learningtool-user` behind `AUTH_MODE=local_uat` with `/^[A-Za-z0-9_-]{3,64}$/` validation and a `<=100` user cap. |
+
+### `Slice 2` Kill Criteria 🚨
+1. **Memory Ceiling Breach:** Uploading a `50–100 MB` PDF increases Node `process.memoryUsage().rss` by `>250 MB` above baseline or blocks the event loop for `>2,000 ms` continuously.
+2. **Ingestion Latency Breach:** End-to-end PDF upload + chunking + embedding for a 200-page manual exceeds `25 seconds` without falling back to lexical-first indexing.
+3. **LLM Synthesis Reliability Breach:** Live `gemini-2.5-pro` goal synthesis produces an unrecoverable cycle or FK error on `>5%` of prompts across 20 technical topics.
+4. **Cross-Tenant Leakage:** Any test demonstrates `USR-02` reading, mutating, or colliding with `USR-01`'s goals, criteria, competency state, or routes.
+
+---
+
+## `Slice 2` Pass 6 — Deliver & Approval Gate 📄
+
+**`Slice 2` (`G1–G5`) is viable after replacing Base64-in-JSON PDF uploads with raw binary `application/pdf` streaming, standardizing on stateful `node:sqlite` WAL storage with an async Supabase bridge, and sanitizing LLM-synthesized DAG edges—waiting only on your approval to build `Slice 2A`.**
 
 ---
 
@@ -216,3 +318,4 @@ An independent critic subagent ([conversation 77247738-fe01-4426-a70f-511a4fb000
 | 01 | 2026-11-01 | antigravity | R4 | Created — complete §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` design plan incorporating independent `steel_and_straw_men` stress-test revisions |
 | 02 | 2026-11-01 | antigravity | R5 | Approved by owner (`status: active`) and launched `Slice 1A.1` implementation |
 | 03 | 2026-11-01 | antigravity | R13 | Owner confirmed Year-1 concurrency (`<=15` concurrent users) and PDF upload size (`<=100 MB`) baseline on line 30 (`0` open flags remaining) |
+| 04 | 2026-11-08 | antigravity | R29 | Added Part II (`Slice 2` `/kickoff_eng_review` `Passes 1–6` for Gaps `G1–G5`) incorporating independent `steel_and_straw_men` review (`b733f9c5-a16c-41d9-8046-a4dd09353f10`) |

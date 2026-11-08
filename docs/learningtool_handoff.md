@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "10"
+version: "11"
 created: 2026-11-01
-updated: 2026-11-03
+updated: 2026-11-08
 tool:    antigravity
-r_id:    R25
+r_id:    R29
 ---
 
 # learningtool — Handoff
 
-## Current State — R25 · 2026-11-03 18:18 · antigravity
-Goal:       Write `README.md` for `learningtool`, commit, and push to `origin/main` (`https://github.com/jjudge1901/learningtool`).
-State:      Created `README.md`, registered it in `docs/learningtool_artifacts_index.md` (`v13`), updated `docs/learningtool_handoff.md` (`v10`), verified all 42 tests across 5 suites pass (`npm test → ℹ tests 42, ℹ suites 5, ℹ pass 42, ℹ fail 0`), and pushed `main` to `origin/main`.
-Files:      `README.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
-Next step:  Await next owner instruction or UAT feedback on `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`.
+## Current State — R29 · 2026-11-08 18:38 · antigravity
+Goal:       Execute `/kickoff_eng_review` (`Passes 1–6` + independent `steel_and_straw_men` subagent review) for `Slice 2` (`G1–G5`) and launch the local 3-Pane Workspace UAT server (`http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`).
+State:      Completed `Slice 2` `/kickoff_eng_review` (`Passes 1–6` in `docs/learningtool_design_plan.md` `v04`, incorporating independent `steel_and_straw_men` critic `b733f9c5-a16c-41d9-8046-a4dd09353f10` revisions for raw binary `application/pdf` streaming, stateful `node:sqlite` WAL + async `SupabaseSyncBridge`, and deterministic DAG edge sanitization); relaunched local 3-Pane Workspace UAT server (`task-980` on `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`).
+Files:      `docs/learningtool_design_plan.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
+Next step:  Await owner review of the running 3-Pane Workspace UI (`http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`) and approval of `Slice 2A` in `docs/learningtool_design_plan.md` (`v04`).
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`).
 
@@ -35,5 +35,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-01] | R17 | Complete 4-lens read-only code audit (`/audit_code all` → `docs/learningtool_all-audit_review.md`) with 4 parallel lens subagents (`crash`, `perf`, `structure`, `security`) and an independent Pass 3 Refutation Verifier subagent, yielding `9 High, 18 Medium, 6 Low — start with C1` | Ruled out unverified or refuted static claims (downgraded 4 false-positive High candidates during Pass 3 refutation check).
 - [2026-11-02] | R22 | Execute `/fix_code all` with strict "Skip-on-Ambiguity" inside the standard sandbox (`BypassSandbox: false`), fixing 27 of 33 findings across 19 atomic commits (`9/9 High`, `13/18 Medium`, `5/6 Low`, `42/42` tests passing) and skipping `P2, P3, P7, S1, S2, S8` | Ruled out disabling sandbox protections while unattended and ruled out guessing on unmeasured micro-optimizations (`P2, P3, P7`) or breaking Phase 0 regression fixtures/contracts (`S1, S2, S8`).
 - [2026-11-03] | R24 | Create private GitHub remote (`https://github.com/jjudge1901/learningtool`) via `gh repo create learningtool --private --source=. --remote=origin --push` and track `origin/main` | Follows `60_multi-agent.md` §8–§9 standard for cross-machine git continuity.
+- [2026-11-08] | R29 | Scope `Slice 2` `/kickoff_eng_review` (`docs/learningtool_design_plan.md` `v04`) across all 5 remaining V1 gaps (`G1–G5`), adopting raw binary `application/pdf` streaming, stateful `node:sqlite` WAL + async `SupabaseSyncBridge`, and deterministic DAG edge sanitization per independent `steel_and_straw_men` review (`b733f9c5-a16c-41d9-8046-a4dd09353f10`) | Ruled out `100 MB` Base64-in-JSON uploads (OOM risk) and stateless `vercel.json` SQLite deployments (cold-start data loss).
 
 ## Corrections
