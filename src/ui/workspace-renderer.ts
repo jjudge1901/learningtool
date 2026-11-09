@@ -226,412 +226,756 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           )
           .join("");
 
+  const sourceFilterButtonsHtml = [
+    `<button type="button" class="source-filter-pill active" data-filter-source="ALL">All (${vm.sourceChunks.length})</button>`,
+    ...Array.from(new Set(vm.sourceChunks.map((c) => c.sourceTitle))).map(
+      (title) =>
+        `<button type="button" class="source-filter-pill" data-filter-source="${escapeHtml(
+          title
+        )}">${escapeHtml(title)}</button>`
+    ),
+  ].join("");
+
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Adaptive Mastery Learning Platform — ${escapeHtml(vm.activeGoal.title)}</title>
   <style>
-    :root {
-      --bg-app: #0f172a;
-      --bg-pane: #1e293b;
-      --bg-card: #0f172a;
-      --border: #334155;
+    :root, [data-theme="light"] {
+      color-scheme: light;
+      --bg-app: #f1f5f9;
+      --bg-pane: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-header: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --accent-strong: #0369a1;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --success: #059669;
+      --success-soft: #d1fae5;
+      --purple: #7c3aed;
+      --purple-soft: #ede9fe;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-app: #0b1120;
+      --bg-pane: #111827;
+      --bg-card: #1e293b;
+      --bg-card-hover: #263449;
+      --bg-header: #0f172a;
+      --border: #1e293b;
+      --border-strong: #334155;
       --text-main: #f8fafc;
+      --text-secondary: #cbd5e1;
       --text-muted: #94a3b8;
       --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
       --accent-strong: #0284c7;
       --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
       --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.18);
       --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.16);
       --purple: #a855f7;
+      --purple-soft: rgba(168, 85, 247, 0.16);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.4);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg-app);
       color: var(--text-main);
-      line-height: 1.45;
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, strong {
+      text-wrap: balance;
+    }
+    p, li, .chunk-content {
+      text-wrap: pretty;
     }
     code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.85em;
-      background: rgba(255,255,255,0.08);
-      padding: 0.1rem 0.35rem;
-      border-radius: 4px;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84em;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      padding: 0.12rem 0.4rem;
+      border-radius: 5px;
+      font-weight: 500;
     }
+    [data-theme="dark"] code {
+      color: var(--accent);
+    }
+
+    /* TOP NAVIGATION BAR */
     .workspace-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.75rem 1.25rem;
-      background: #020617;
-      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1.5rem;
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
     }
     .header-left, .header-right {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.65rem;
     }
     .brand-title {
-      font-weight: 700;
-      font-size: 1rem;
-      color: var(--accent);
-      margin-right: 0.5rem;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-right: 0.25rem;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
     }
     select, input[type="text"], textarea {
       background: var(--bg-pane);
       color: var(--text-main);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.45rem 0.65rem;
-      font-size: 0.875rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9rem;
+      font-family: inherit;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    select:focus, input[type="text"]:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
     button {
       cursor: pointer;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.45rem 0.75rem;
-      font-size: 0.82rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0.5rem 0.85rem;
+      font-size: 0.86rem;
       font-weight: 600;
+      font-family: inherit;
       color: var(--text-main);
       background: var(--bg-pane);
-      transition: background 0.15s ease;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
     }
-    button:hover { background: #334155; }
-    .btn-primary {
-      background: var(--accent-strong);
+    button:hover {
+      background: var(--bg-card-hover);
       border-color: var(--accent);
     }
-    .btn-primary:hover { background: #0369a1; }
-    .btn-warning {
-      background: #78350f;
-      border-color: var(--warn);
-      color: #fef3c7;
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
     }
-    .btn-warning:hover { background: #92400e; }
+    .btn-primary:hover {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+      color: #ffffff;
+    }
+    .btn-warning {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+    .btn-warning:hover {
+      filter: brightness(0.96);
+    }
     .btn-small {
-      padding: 0.28rem 0.55rem;
-      font-size: 0.76rem;
+      padding: 0.35rem 0.68rem;
+      font-size: 0.8rem;
+      border-radius: 6px;
     }
     .status-pill {
-      font-size: 0.75rem;
-      padding: 0.22rem 0.55rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.28rem 0.65rem;
       border-radius: 999px;
-      background: var(--bg-pane);
-      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-strong);
     }
     .status-pill.due {
-      background: rgba(245, 158, 11, 0.18);
+      background: var(--warn-soft);
       border-color: var(--warn);
-      color: #fde68a;
+      color: var(--warn);
+    }
+
+    /* COMPACT DROPDOWN MENU FOR UAT / LAB CONTROLS */
+    .lab-controls-dropdown {
+      position: relative;
+    }
+    .lab-controls-dropdown summary {
+      list-style: none;
+      cursor: pointer;
+      user-select: none;
+      padding: 0.38rem 0.75rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+    }
+    .lab-controls-dropdown summary::-webkit-details-marker { display: none; }
+    .lab-controls-dropdown[open] summary {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+    }
+    .lab-controls-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 320px;
+      background: var(--bg-pane);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 0.75rem;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      z-index: 60;
+    }
+    .lab-controls-menu button {
+      width: 100%;
+      justify-content: flex-start;
+    }
+
+    /* BANNERS */
+    .banners-strip {
+      max-width: 1760px;
+      margin: 0.65rem auto 0;
+      padding: 0 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
     }
     .alert-banner {
-      margin: 0.5rem 1.25rem;
-      padding: 0.65rem 1rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
+      padding: 0.7rem 1rem;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      line-height: 1.5;
     }
     .detour-banner {
-      background: rgba(245, 158, 11, 0.15);
+      background: var(--warn-soft);
       border: 1px solid var(--warn);
-      color: #fef3c7;
+      color: var(--text-main);
     }
     .drift-banner {
-      background: rgba(239, 68, 68, 0.16);
+      background: var(--danger-soft);
       border: 1px solid var(--danger);
-      color: #fecaca;
+      color: var(--text-main);
     }
     .resume-banner {
-      background: rgba(56, 189, 248, 0.12);
+      background: var(--accent-soft);
       border: 1px solid var(--accent);
-      color: #e0f2fe;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
     }
     .hidden { display: none !important; }
+
+    /* MAIN 3-PANE WORKSPACE LAYOUT */
     .three-pane-grid {
+      max-width: 1760px;
+      margin: 0 auto;
       display: grid;
-      grid-template-columns: 340px minmax(480px, 1fr) 420px;
-      gap: 0.85rem;
-      padding: 0.85rem 1.25rem 1.5rem;
+      grid-template-columns: 360px minmax(540px, 1.25fr) minmax(420px, 1fr);
+      gap: 1.15rem;
+      padding: 0.85rem 1.5rem 2rem;
       align-items: start;
     }
-    @media (max-width: 1280px) {
+    body.focus-mode-center .three-pane-grid {
+      grid-template-columns: 300px minmax(640px, 1.6fr) minmax(380px, 0.9fr);
+    }
+    @media (max-width: 1320px) {
+      .three-pane-grid {
+        grid-template-columns: 330px 1fr;
+      }
+      #pane-right-reader {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (max-width: 960px) {
       .three-pane-grid {
         grid-template-columns: 1fr;
       }
     }
+
     .pane {
       background: var(--bg-pane);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.9rem;
-      max-height: calc(100vh - 110px);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 1.15rem 1.25rem;
+      height: calc(100vh - 135px);
+      min-height: 640px;
       overflow-y: auto;
+      box-shadow: var(--shadow-sm);
+      scrollbar-width: thin;
     }
     .pane h2 {
-      margin: 0 0 0.65rem;
-      font-size: 1rem;
+      margin: 0 0 0.75rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding-bottom: 0.65rem;
       border-bottom: 1px solid var(--border);
-      padding-bottom: 0.45rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 0.5rem;
     }
     .pane h3 {
-      margin: 0.9rem 0 0.45rem;
-      font-size: 0.88rem;
-      color: var(--accent);
+      margin: 1rem 0 0.55rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
     }
+
+    /* SEGMENTED PANE TABS */
+    .pane-tabs {
+      display: flex;
+      gap: 0.35rem;
+      background: var(--bg-card);
+      padding: 0.3rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+    .pane-tab-btn {
+      flex: 1;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 0.42rem 0.6rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 7px;
+    }
+    .pane-tab-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-pane);
+    }
+    .pane-tab-btn.active {
+      background: var(--bg-pane);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+    .subtab-panel {
+      display: block;
+    }
+    .subtab-panel.tab-hidden {
+      display: none;
+    }
+
+    /* LEFT PANE: ROADMAP & TOPIC CARDS */
     .priority-list {
       list-style: none;
       padding: 0;
-      margin: 0 0 0.75rem;
+      margin: 0 0 0.9rem;
       display: flex;
       gap: 0.45rem;
       flex-wrap: wrap;
     }
     .priority-item {
-      background: var(--bg-card);
+      background: var(--accent-soft);
       border: 1px solid var(--accent);
-      border-radius: 6px;
-      padding: 0.25rem 0.5rem;
-      font-size: 0.78rem;
+      border-radius: 8px;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.8rem;
       display: flex;
       align-items: center;
       gap: 0.35rem;
+      cursor: pointer;
     }
     .priority-rank {
-      font-weight: 700;
-      color: var(--accent);
+      font-weight: 800;
+      color: var(--accent-strong);
     }
     .node-card {
       background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.65rem;
-      margin-bottom: 0.6rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0.85rem 0.95rem;
+      margin-bottom: 0.75rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .node-card.highlight-flash {
+    .node-card:hover {
       border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+    .node-card.active-selected-card, .node-card.highlight-flash {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
     }
     .node-header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 0.5rem;
-      margin-bottom: 0.35rem;
-      font-size: 0.88rem;
+      margin-bottom: 0.4rem;
+      font-size: 0.95rem;
+      line-height: 1.35;
     }
     .node-meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem;
+      gap: 0.4rem;
       align-items: center;
-      font-size: 0.75rem;
+      font-size: 0.78rem;
       color: var(--text-muted);
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.45rem;
     }
     .node-desc {
-      margin: 0.25rem 0 0.45rem;
-      font-size: 0.8rem;
-      color: #cbd5e1;
+      margin: 0.35rem 0 0.6rem;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
     }
     .level-badge {
       font-size: 0.72rem;
       font-weight: 700;
       text-transform: uppercase;
-      padding: 0.15rem 0.45rem;
-      border-radius: 4px;
+      letter-spacing: 0.03em;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      white-space: nowrap;
     }
-    .level-unverified { background: #334155; color: #cbd5e1; }
-    .level-awareness { background: #1e3a8a; color: #93c5fd; }
-    .level-working_knowledge { background: #065f46; color: #6ee7b7; }
-    .level-proficiency { background: #5b21b6; color: #ddd6fe; }
-    .level-mastery { background: #854d0e; color: #fef08a; }
+    .level-unverified { background: var(--border); color: var(--text-secondary); }
+    .level-awareness { background: #dbeafe; color: #1e40af; }
+    .level-working_knowledge { background: #d1fae5; color: #065f46; }
+    .level-proficiency { background: #ede9fe; color: #5b21b6; }
+    .level-mastery { background: #fef3c7; color: #92400e; }
+    [data-theme="dark"] .level-awareness { background: #1e3a8a; color: #93c5fd; }
+    [data-theme="dark"] .level-working_knowledge { background: #065f46; color: #6ee7b7; }
+    [data-theme="dark"] .level-proficiency { background: #5b21b6; color: #ddd6fe; }
+    [data-theme="dark"] .level-mastery { background: #854d0e; color: #fef08a; }
+
     .flag-badge {
-      font-size: 0.7rem;
-      padding: 0.12rem 0.4rem;
-      border-radius: 4px;
+      font-size: 0.72rem;
+      padding: 0.16rem 0.48rem;
+      border-radius: 6px;
       font-weight: 600;
     }
     .anomaly-badge {
-      background: rgba(239, 68, 68, 0.22);
+      background: var(--danger-soft);
       border: 1px solid var(--danger);
-      color: #fca5a5;
+      color: var(--danger);
     }
     .uncertainty-badge {
-      background: rgba(245, 158, 11, 0.2);
+      background: var(--warn-soft);
       border: 1px solid var(--warn);
-      color: #fde68a;
+      color: var(--warn);
+    }
+    .prereq-list {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 0.45rem;
     }
     .criterion-box {
-      border-top: 1px dashed var(--border);
-      padding-top: 0.4rem;
-      margin-top: 0.4rem;
-      font-size: 0.76rem;
+      border-top: 1px dashed var(--border-strong);
+      padding-top: 0.55rem;
+      margin-top: 0.55rem;
+      font-size: 0.83rem;
+    }
+    .criterion-stmt {
+      color: var(--text-secondary);
+      margin-bottom: 0.35rem;
     }
     .subchecks-list {
       color: var(--text-muted);
-      margin: 0.25rem 0 0.45rem;
+      font-size: 0.78rem;
+      margin: 0.3rem 0 0.6rem;
+    }
+
+    /* CENTER PANE: TUTOR, COLLAPSIBLE DIAGRAM & COMPOSER */
+    .collapsible-drawer {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      margin-bottom: 0.85rem;
+      overflow: hidden;
+    }
+    .collapsible-drawer summary {
+      cursor: pointer;
+      padding: 0.65rem 0.95rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      user-select: none;
+    }
+    .collapsible-drawer summary:hover {
+      background: var(--bg-card-hover);
+    }
+    .collapsible-drawer-body {
+      padding: 0.75rem 0.95rem 0.95rem;
+      border-top: 1px solid var(--border);
     }
     .diagram-box {
       background: var(--bg-card);
       border: 1px solid var(--purple);
-      border-radius: 8px;
-      padding: 0.75rem;
-      margin-bottom: 0.85rem;
+      border-radius: 10px;
+      padding: 0.85rem;
     }
     .diagram-steps {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 0.45rem;
-      margin-top: 0.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.55rem;
+      margin-top: 0.65rem;
     }
     .diagram-step-card {
-      background: rgba(168, 85, 247, 0.1);
-      border: 1px solid rgba(168, 85, 247, 0.4);
-      border-radius: 6px;
-      padding: 0.45rem;
-      font-size: 0.76rem;
+      background: var(--purple-soft);
+      border: 1px solid var(--purple);
+      border-radius: 8px;
+      padding: 0.6rem 0.7rem;
+      font-size: 0.83rem;
+      line-height: 1.45;
+    }
+
+    .active-focus-card {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      margin-bottom: 0.85rem;
     }
     .dialogue-stream {
       background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.75rem;
-      min-height: 240px;
-      max-height: 390px;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 1rem;
+      min-height: 290px;
+      max-height: 440px;
       overflow-y: auto;
-      margin-bottom: 0.75rem;
+      margin-bottom: 0.9rem;
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
+      gap: 0.85rem;
     }
     .turn-bubble {
-      padding: 0.6rem 0.75rem;
-      border-radius: 8px;
-      font-size: 0.84rem;
+      padding: 0.85rem 1rem;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      box-shadow: var(--shadow-sm);
+    }
+    .turn-bubble p {
+      margin: 0.45rem 0;
     }
     .turn-learner {
-      background: #1e3a8a;
+      background: var(--accent);
+      color: #ffffff;
       align-self: flex-end;
-      max-width: 90%;
+      max-width: 88%;
+      border-bottom-right-radius: 4px;
     }
     .turn-tutor {
-      background: #0f172a;
-      border: 1px solid var(--accent);
+      background: var(--bg-pane);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
       align-self: flex-start;
-      max-width: 95%;
+      max-width: 94%;
+      border-bottom-left-radius: 4px;
     }
     .citation-pill {
-      display: inline-block;
-      margin: 0.25rem 0.25rem 0 0;
-      padding: 0.18rem 0.48rem;
-      font-size: 0.74rem;
-      border-radius: 4px;
-      background: rgba(56, 189, 248, 0.16);
+      display: inline-flex;
+      align-items: center;
+      margin: 0.35rem 0.35rem 0 0;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: 6px;
+      background: var(--accent-soft);
       border: 1px solid var(--accent);
-      color: var(--accent);
+      color: var(--accent-strong);
       text-decoration: none;
     }
+    [data-theme="dark"] .citation-pill {
+      color: var(--accent);
+    }
+    .citation-pill:hover {
+      filter: brightness(0.95);
+    }
+
     .composer-box {
       background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.75rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 0.95rem;
     }
     .composer-box textarea {
       width: 100%;
-      min-height: 74px;
-      margin: 0.45rem 0;
+      min-height: 88px;
+      margin: 0.5rem 0 0.65rem;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      resize: vertical;
     }
     .preset-bar, .composer-actions, .mode-toolbar {
       display: flex;
       flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 0.55rem;
+      align-items: center;
+    }
+
+    /* RIGHT PANE: READER & SOURCE FILTER BAR */
+    .source-filter-bar {
+      display: flex;
       gap: 0.4rem;
-      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.85rem;
+    }
+    .source-filter-pill {
+      padding: 0.3rem 0.65rem;
+      font-size: 0.78rem;
+      border-radius: 999px;
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-strong);
+    }
+    .source-filter-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
     }
     .source-chunk-card {
       background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.7rem;
-      margin-bottom: 0.65rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 0.9rem;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .source-chunk-card.active-anchor-highlight {
       border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
     .tier-badge {
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       font-weight: 700;
-      padding: 0.14rem 0.42rem;
-      border-radius: 4px;
-      margin-right: 0.35rem;
+      padding: 0.18rem 0.5rem;
+      border-radius: 6px;
+      margin-right: 0.4rem;
+      display: inline-block;
     }
-    .tier-1 { background: #065f46; color: #6ee7b7; }
-    .tier-2 { background: #1e3a8a; color: #93c5fd; }
-    .tier-3 { background: #5b21b6; color: #ddd6fe; }
-    .tier-4 { background: #78350f; color: #fde68a; }
+    .tier-1 { background: #d1fae5; color: #065f46; }
+    .tier-2 { background: #dbeafe; color: #1e40af; }
+    .tier-3 { background: #ede9fe; color: #5b21b6; }
+    .tier-4 { background: #fef3c7; color: #92400e; }
+    [data-theme="dark"] .tier-1 { background: #065f46; color: #6ee7b7; }
+    [data-theme="dark"] .tier-2 { background: #1e3a8a; color: #93c5fd; }
+    [data-theme="dark"] .tier-3 { background: #5b21b6; color: #ddd6fe; }
+    [data-theme="dark"] .tier-4 { background: #78350f; color: #fde68a; }
+
     .chunk-section-title {
-      font-size: 0.78rem;
-      margin: 0.3rem 0;
+      font-size: 0.88rem;
+      margin: 0.45rem 0;
       display: flex;
       justify-content: space-between;
+      align-items: baseline;
       flex-wrap: wrap;
-      gap: 0.35rem;
+      gap: 0.4rem;
     }
     .direct-anchor-link {
       color: var(--accent);
-      font-size: 0.74rem;
-      word-break: break-all;
+      font-size: 0.78rem;
+      text-decoration: none;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .direct-anchor-link:hover {
+      text-decoration: underline;
     }
     .chunk-authority {
-      font-size: 0.72rem;
+      font-size: 0.78rem;
       color: var(--text-muted);
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.55rem;
     }
     .chunk-content {
-      font-size: 0.82rem;
-      background: rgba(255,255,255,0.03);
-      padding: 0.5rem;
-      border-radius: 6px;
-      margin-bottom: 0.4rem;
+      font-size: 0.96rem;
+      line-height: 1.7;
+      color: var(--text-main);
+      background: var(--bg-pane);
+      border: 1px solid var(--border);
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 0.6rem;
+      max-width: 70ch;
     }
     .conflict-callout {
-      background: rgba(245, 158, 11, 0.14);
-      border-left: 3px solid var(--warn);
-      padding: 0.45rem 0.6rem;
-      font-size: 0.76rem;
-      color: #fde68a;
-      margin-bottom: 0.4rem;
+      background: var(--warn-soft);
+      border-left: 4px solid var(--warn);
+      padding: 0.65rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      color: var(--text-main);
+      margin-bottom: 0.6rem;
     }
     .audit-list, .saved-notes-list {
       list-style: none;
       padding: 0;
       margin: 0;
-      font-size: 0.76rem;
+      font-size: 0.85rem;
     }
     .audit-list li, .saved-note-item {
       background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.45rem;
-      margin-bottom: 0.4rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0.7rem 0.85rem;
+      margin-bottom: 0.55rem;
+      line-height: 1.5;
     }
     blockquote {
-      margin: 0.25rem 0;
-      padding-left: 0.5rem;
-      border-left: 2px solid var(--accent);
-      color: var(--text-muted);
+      margin: 0.35rem 0;
+      padding-left: 0.7rem;
+      border-left: 3px solid var(--accent);
+      color: var(--text-secondary);
+      font-style: italic;
     }
   </style>
 </head>
@@ -639,14 +983,11 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
   <!-- TOP WORKSPACE HEADER -->
   <header id="workspace-header" class="workspace-header" data-testid="workspace-header">
     <div class="header-left">
-      <span class="brand-title">Adaptive Mastery Platform (Slice 1A)</span>
-      <label for="goal-selector" style="font-size:0.8rem;">Goal:</label>
+      <span class="brand-title"><span class="brand-dot"></span> Adaptive Mastery</span>
+      <label for="goal-selector" style="font-size:0.84rem; font-weight:600; color:var(--text-secondary);">Active Goal:</label>
       <select id="goal-selector" data-testid="goal-selector">
         ${goalOptionsHtml}
       </select>
-      <button type="button" id="btn-create-related-goal" class="btn-small" data-testid="btn-create-related-goal">
-        + Create Related Goal (A16/B9 Reuse)
-      </button>
     </div>
     <div class="header-right">
       <span id="pill-session-budget" class="status-pill" data-testid="pill-session-budget">
@@ -657,27 +998,43 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       }" data-testid="pill-retention-due">
         Retention Due: ${vm.engagementState.retentionVerificationDue ? "YES" : "No"}
       </span>
-      <button type="button" id="btn-simulate-pace-absence" class="btn-small" data-testid="btn-simulate-pace-absence">
-        Simulate 10m Pace + 10d Gap (B6/B7)
+      <button type="button" id="btn-theme-toggle" class="btn-small" title="Switch Light / Dark Reading Theme">
+        🌙 Dark Mode
       </button>
-      <button type="button" id="btn-record-deep-dive" class="btn-small" data-testid="btn-record-deep-dive">
-        +10m Deep Dive (A17/0.43)
-      </button>
-      <button type="button" id="btn-create-snapshot" class="btn-small" data-testid="btn-create-snapshot">
-        Create §29 Checkpoint
-      </button>
-      <button type="button" id="btn-rollback-snapshot" class="btn-small" data-testid="btn-rollback-snapshot">
-        §29 Rollback
-      </button>
+      <details class="lab-controls-dropdown">
+        <summary>⚙️ Simulation &amp; State Tools</summary>
+        <div class="lab-controls-menu">
+          <button type="button" id="btn-create-related-goal" class="btn-small" data-testid="btn-create-related-goal">
+            + Create Related Goal (A16/B9 Reuse)
+          </button>
+          <button type="button" id="btn-simulate-pace-absence" class="btn-small" data-testid="btn-simulate-pace-absence">
+            Simulate 10m Pace + 10d Gap (B6/B7)
+          </button>
+          <button type="button" id="btn-record-deep-dive" class="btn-small" data-testid="btn-record-deep-dive">
+            +10m Deep Dive (A17/0.43)
+          </button>
+          <button type="button" id="btn-create-snapshot" class="btn-small" data-testid="btn-create-snapshot">
+            Create §29 Checkpoint
+          </button>
+          <button type="button" id="btn-rollback-snapshot" class="btn-small" data-testid="btn-rollback-snapshot">
+            §29 Rollback
+          </button>
+        </div>
+      </details>
     </div>
   </header>
 
   <!-- DYNAMIC BANNERS (Remediation Detour, Deep-Dive Drift, Session Resume Briefing) -->
-  ${detourHtml}
-  ${driftHtml}
-  <div id="resume-briefing-banner" class="alert-banner resume-banner" data-testid="resume-briefing-banner">
-    <strong>Session Resume Briefing (§28 / B8 / 0.44 Anti-Hallucination):</strong>
-    <span id="resume-briefing-text">${escapeHtml(vm.sessionResumeBriefing.summaryText)}</span>
+  <div class="banners-strip">
+    ${detourHtml}
+    ${driftHtml}
+    <div id="resume-briefing-banner" class="alert-banner resume-banner" data-testid="resume-briefing-banner">
+      <div>
+        <strong>Session Briefing:</strong>
+        <span id="resume-briefing-text">${escapeHtml(vm.sessionResumeBriefing.summaryText)}</span>
+      </div>
+      <span style="font-size:0.78rem; color:var(--text-muted);">Step 1: Pick a Topic on the left → Step 2: Explain in Tutor → Step 3: Verify with Sources</span>
+    </div>
   </div>
 
   <!-- 3-PANE WORKSPACE GRID -->
@@ -685,159 +1042,192 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     <!-- LEFT PANE: LIVING SYLLABUS, CAPABILITY PATH, CONCEPT GRAPH & EVIDENCE VIEW -->
     <section id="pane-left-syllabus" class="pane" data-testid="pane-left-syllabus">
       <h2>
-        <span>1. Living Syllabus &amp; Graph</span>
-        <code id="route-version-badge">v${vm.syllabusRoute.routeVersion}</code>
+        <span>1. Study Roadmap</span>
+        <code id="route-version-badge">Route v${vm.syllabusRoute.routeVersion}</code>
       </h2>
 
-      <h3>Top 3 Priorities (Dynamic Route)</h3>
-      <ul id="top-priorities-list" class="priority-list" data-testid="top-priorities-list">
-        ${topPrioritiesHtml}
-      </ul>
-
-      <h3>Capability Path (4 Capabilities)</h3>
-      <div id="capability-path-list" data-testid="capability-path-list">
-        ${capabilitiesHtml}
-      </div>
-
-      <h3>Concept Graph &amp; 4-Level Competency State</h3>
-      <div id="concept-graph-list" data-testid="concept-graph-list">
-        ${conceptsHtml}
-      </div>
-
-      <h3>Evidence History ≠ Activity History (§27.1)</h3>
-      <ul id="evidence-audit-list" class="audit-list" data-testid="evidence-audit-list">
-        ${
-          vm.recentObservations.length === 0
-            ? `<li>No Evidence Observations recorded yet.</li>`
-            : vm.recentObservations
-                .map(
-                  (obs) =>
-                    `<li>
-                       <strong>${escapeHtml(obs.id)}</strong> · <code>${escapeHtml(
-                         obs.conceptId
-                       )}</code> → <code>${escapeHtml(obs.observationStatus)}</code>
-                       (${escapeHtml(obs.assistanceLevel)})
-                       <div>${escapeHtml(obs.evaluatorRationale)}</div>
-                     </li>`
-                )
-                .join("")
-        }
-      </ul>
-
-      <h3>Dynamic Goal Creation Interview (§4 / §33 Templates — Slice 1B)</h3>
-      <form id="goal-interview-form" class="composer-box" data-testid="goal-interview-form">
-        <select id="interview-template-id" data-testid="interview-template-id" style="width:100%; margin-bottom:0.4rem;">
-          <option value="TEMPLATE-PYTHON-CLI">§33 UAT Template: Python CLI &amp; Automation Scripting</option>
-          <option value="TEMPLATE-AV-DSP-QSYS">§33 UAT Template: AVIXA CTS-D &amp; Q-SYS / Crestron Audio-DSP</option>
-          <option value="TEMPLATE-PMI-PMP">§33 UAT Template: PMI PMP Project Governance &amp; Critical Path</option>
-        </select>
-        <input type="text" id="interview-goal-id" data-testid="interview-goal-id"
-          style="width:100%; margin-bottom:0.4rem;" value="GOAL-PYTHON-CLI-01" />
-        <button type="submit" id="btn-provision-goal" class="btn-primary btn-small" data-testid="btn-provision-goal">
-          Provision Goal, Validate DAG &amp; Reuse Shared Concepts
+      <nav class="pane-tabs" aria-label="Study Roadmap sections">
+        <button type="button" class="pane-tab-btn active" data-pane-group="left" data-target-panel="left-panel-roadmap">
+          Topics (${vm.concepts.length})
         </button>
-      </form>
+        <button type="button" class="pane-tab-btn" data-pane-group="left" data-target-panel="left-panel-capabilities">
+          Capabilities (${vm.capabilities.length})
+        </button>
+        <button type="button" class="pane-tab-btn" data-pane-group="left" data-target-panel="left-panel-evidence">
+          Evidence (${vm.recentObservations.length})
+        </button>
+        <button type="button" class="pane-tab-btn" data-pane-group="left" data-target-panel="left-panel-newgoal">
+          + Goal
+        </button>
+      </nav>
+
+      <div id="left-panel-roadmap" class="subtab-panel" data-pane-group="left">
+        <h3>Recommended Next Topics</h3>
+        <ul id="top-priorities-list" class="priority-list" data-testid="top-priorities-list">
+          ${topPrioritiesHtml}
+        </ul>
+
+        <h3>Concept Graph &amp; Mastery</h3>
+        <div id="concept-graph-list" data-testid="concept-graph-list">
+          ${conceptsHtml}
+        </div>
+      </div>
+
+      <div id="left-panel-capabilities" class="subtab-panel tab-hidden" data-pane-group="left">
+        <h3>Capability Milestones (${vm.capabilities.length})</h3>
+        <div id="capability-path-list" data-testid="capability-path-list">
+          ${capabilitiesHtml}
+        </div>
+      </div>
+
+      <div id="left-panel-evidence" class="subtab-panel tab-hidden" data-pane-group="left">
+        <h3>Evidence History ≠ Activity History (§27.1)</h3>
+        <ul id="evidence-audit-list" class="audit-list" data-testid="evidence-audit-list">
+          ${
+            vm.recentObservations.length === 0
+              ? `<li>No Evidence Observations recorded yet.</li>`
+              : vm.recentObservations
+                  .map(
+                    (obs) =>
+                      `<li>
+                         <strong>${escapeHtml(obs.id)}</strong> · <code>${escapeHtml(
+                           obs.conceptId
+                         )}</code> → <code>${escapeHtml(obs.observationStatus)}</code>
+                         (${escapeHtml(obs.assistanceLevel)})
+                         <div>${escapeHtml(obs.evaluatorRationale)}</div>
+                       </li>`
+                  )
+                  .join("")
+          }
+        </ul>
+      </div>
+
+      <div id="left-panel-newgoal" class="subtab-panel tab-hidden" data-pane-group="left">
+        <h3>Create New Learning Goal (§4 / §33 Templates)</h3>
+        <form id="goal-interview-form" class="composer-box" data-testid="goal-interview-form">
+          <label for="interview-template-id" style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:0.3rem;">Select Curriculum Template:</label>
+          <select id="interview-template-id" data-testid="interview-template-id" style="width:100%; margin-bottom:0.55rem;">
+            <option value="TEMPLATE-PYTHON-CLI">Python CLI &amp; Automation Scripting</option>
+            <option value="TEMPLATE-AV-DSP-QSYS">AVIXA CTS-D &amp; Q-SYS / Crestron Audio-DSP</option>
+            <option value="TEMPLATE-PMI-PMP">PMI PMP Project Governance &amp; Critical Path</option>
+          </select>
+          <label for="interview-goal-id" style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:0.3rem;">Goal Identifier:</label>
+          <input type="text" id="interview-goal-id" data-testid="interview-goal-id"
+            style="width:100%; margin-bottom:0.65rem;" value="GOAL-PYTHON-CLI-01" />
+          <button type="submit" id="btn-provision-goal" class="btn-primary" style="width:100%; justify-content:center;" data-testid="btn-provision-goal">
+            Provision Goal &amp; Reuse Prior Knowledge
+          </button>
+        </form>
+      </div>
     </section>
 
     <!-- CENTER PANE: LEARNING VIEW, INTERACTIVE 8-STEP PR DIAGRAM & SOCRATIC TUTOR -->
     <section id="pane-center-tutor" class="pane" data-testid="pane-center-tutor">
       <h2>
-        <span>2. Learning View &amp; Docked Socratic Tutor</span>
+        <span>2. Socratic Tutor &amp; Practice</span>
         <span id="active-scope-badge" class="status-pill" data-testid="active-scope-badge">
-          Scope: concept_exercise (Feedback ON)
+          Mode: Concept Practice
         </span>
       </h2>
 
       <!-- ACTIVITY MODE TOOLBAR -->
       <div class="mode-toolbar">
         <button type="button" id="btn-start-diagnostic" class="btn-small" data-testid="btn-start-diagnostic">
-          Start Baseline Diagnostic (Suppress Feedback — A5/0.10)
+          🩺 Baseline Diagnostic (No Hints)
         </button>
         <button type="button" id="btn-start-integration" class="btn-small" data-testid="btn-start-integration">
-          Start Two-Stage Integration Challenge (Anti-Cueing — C4/0.47)
+          🧩 Integration Challenge
         </button>
         <button type="button" id="btn-launch-diagram" class="btn-small" data-testid="btn-launch-diagram">
-          Launch 8-Step Interactive PR Diagram (A14/0.30 BORROW)
+          📊 Toggle 8-Step PR Diagram
         </button>
-      </div>
-
-      <!-- BORROWED 8-STEP INTERACTIVE PULL REQUEST LIFECYCLE DIAGRAM (A14 / 0.30) -->
-      <div id="interactive-pr-diagram" class="diagram-box" data-testid="interactive-pr-diagram">
-        <div class="node-header">
-          <strong>Pull Request Lifecycle — 8-Step Interactive Walkthrough (A14 / 0.30 BORROW)</strong>
-          <span class="flag-badge uncertainty-badge" data-testid="diagram-epistemic-badge">
-            Activity Only · Never Counts as Competency Evidence (B2/C3)
-          </span>
-        </div>
-        <div class="diagram-steps">
-          <div class="diagram-step-card"><strong>1. Fork &amp; Clone</strong><br/>Create personal remote copy (origin) &amp; local clone.</div>
-          <div class="diagram-step-card"><strong>2. Create Branch</strong><br/>Switch to an isolated feature branch off main.</div>
-          <div class="diagram-step-card"><strong>3. Edit &amp; Stage</strong><br/>Modify files locally and stage with <code>git add</code>.</div>
-          <div class="diagram-step-card"><strong>4. Commit Snapshot</strong><br/>Record atomic commit snapshot on the feature branch.</div>
-          <div class="diagram-step-card"><strong>5. Push to Origin</strong><br/>Push feature branch to personal remote fork.</div>
-          <div class="diagram-step-card"><strong>6. Open Draft / Ready PR</strong><br/>Draft PRs block merge &amp; suppress code-owner alerts.</div>
-          <div class="diagram-step-card"><strong>7. Review &amp; Iterate</strong><br/>Address review feedback with follow-up commits.</div>
-          <div class="diagram-step-card"><strong>8. Merge &amp; Close</strong><br/>Maintainer merges verified branch into upstream main.</div>
-        </div>
       </div>
 
       <!-- ACTIVE TARGET CRITERION HEADER -->
-      <div id="active-criterion-card" class="node-card" data-testid="active-criterion-card">
-        <div class="node-header">
-          <span>Active Target: <code id="target-concept-display">CON-BRANCH-ISOLATION</code> / <code id="target-criterion-display">CRIT-BRANCH-ISOLATION</code></span>
-          <span id="target-capability-display" class="status-pill">Capability: None (Concept Exercise)</span>
+      <div id="active-criterion-card" class="active-focus-card" data-testid="active-criterion-card">
+        <div class="node-header" style="margin-bottom:0.25rem;">
+          <span>Current Focus: <code id="target-concept-display">CON-BRANCH-ISOLATION</code> · <code id="target-criterion-display">CRIT-BRANCH-ISOLATION</code></span>
+          <span id="target-capability-display" class="status-pill">Concept Exercise</span>
         </div>
-        <div id="integration-stage1-prompt" class="node-desc">
-          Select a Concept or Capability on the left, or use a Phase 0 stimulus preset below to test the Socratic Tutor and Evidence Evaluator.
+        <div id="integration-stage1-prompt" class="node-desc" style="margin:0;">
+          Explain how a feature branch isolates your work from <code>main</code>, or select any topic on the left to switch focus.
         </div>
       </div>
+
+      <!-- BORROWED 8-STEP INTERACTIVE PULL REQUEST LIFECYCLE DIAGRAM (A14 / 0.30) — COLLAPSIBLE -->
+      <details id="diagram-drawer" class="collapsible-drawer">
+        <summary>
+          <span>📊 Pull Request Lifecycle — 8-Step Visual Walkthrough</span>
+          <span class="flag-badge uncertainty-badge" data-testid="diagram-epistemic-badge">
+            Activity Only · Never Counts as Competency Evidence (B2/C3)
+          </span>
+        </summary>
+        <div class="collapsible-drawer-body">
+          <div id="interactive-pr-diagram" class="diagram-box" data-testid="interactive-pr-diagram">
+            <div class="diagram-steps">
+              <div class="diagram-step-card"><strong>1. Fork &amp; Clone</strong><br/>Create personal remote copy (origin) &amp; local clone.</div>
+              <div class="diagram-step-card"><strong>2. Create Branch</strong><br/>Switch to an isolated feature branch off main.</div>
+              <div class="diagram-step-card"><strong>3. Edit &amp; Stage</strong><br/>Modify files locally and stage with <code>git add</code>.</div>
+              <div class="diagram-step-card"><strong>4. Commit Snapshot</strong><br/>Record atomic commit snapshot on the feature branch.</div>
+              <div class="diagram-step-card"><strong>5. Push to Origin</strong><br/>Push feature branch to personal remote fork.</div>
+              <div class="diagram-step-card"><strong>6. Open Draft / Ready PR</strong><br/>Draft PRs block merge &amp; suppress code-owner alerts.</div>
+              <div class="diagram-step-card"><strong>7. Review &amp; Iterate</strong><br/>Address review feedback with follow-up commits.</div>
+              <div class="diagram-step-card"><strong>8. Merge &amp; Close</strong><br/>Maintainer merges verified branch into upstream main.</div>
+            </div>
+          </div>
+        </div>
+      </details>
 
       <!-- SOCRATIC DIALOGUE STREAM -->
       <div id="socratic-dialogue-stream" class="dialogue-stream" data-testid="socratic-dialogue-stream">
         <div class="turn-bubble turn-tutor">
-          <strong>Socratic Tutor Ready:</strong> All responses are scoped strictly to active Source Set <code>${escapeHtml(
+          <strong>Socratic Tutor Ready:</strong> All guidance is grounded in your active Source Set (<code>${escapeHtml(
             vm.sourceSetId
-          )}</code> across Tiers 1–4. Direct-anchor citations link straight to the Source Reader on the right.
+          )}</code>). Click any citation chip in my replies to jump straight to that paragraph in the Reference Reader on the right.
         </div>
       </div>
 
       <!-- LEARNER COMPOSER & ESCAPE HATCH -->
       <form id="tutor-composer" class="composer-box" data-testid="tutor-composer">
-        <div style="font-size:0.78rem; font-weight:600; margin-bottom:0.35rem;">
-          Phase 0 Empirical Stimulus Quick-Fill Presets:
-        </div>
-        <div class="preset-bar">
-          <button type="button" class="btn-small btn-preset"
-            data-concept="CON-REBASE" data-criterion="CRIT-REBASE" data-capability="" data-mcq="true" data-confidence="low"
-            data-utterance="Rebasing replays commits onto a new base creating new SHA hashes and is dangerous on shared public history.">
-            0.16 Rebasing MCQ (Caps at Awareness + Flags Anomaly)
-          </button>
-          <button type="button" class="btn-small btn-preset"
-            data-concept="CON-PULL-REQUESTS" data-criterion="CRIT-PULL-REQUESTS" data-capability="" data-mcq="false" data-confidence="medium"
-            data-utterance="My initial thought is to pull the current state of the repo or instantly deploy to prod.">
-            0.15 Audio-DSP PR Misconception
-          </button>
-          <button type="button" class="btn-small btn-preset"
-            data-concept="CON-BRANCH-ISOLATION" data-criterion="CRIT-BRANCH-ISOLATION" data-capability="" data-mcq="false" data-confidence="medium"
-            data-utterance="a branch is an off shoot it chould be a feature code revision or some other fearure or version update">
-            0.25 Partial Branch (Omits Mainline Isolation)
-          </button>
-          <button type="button" class="btn-small btn-preset"
-            data-concept="CON-REMOTE-FORK" data-criterion="CRIT-CAP-REMOTE-PR" data-capability="CAP-REMOTE-PR" data-mcq="false" data-confidence="low"
-            data-utterance="i have no idea">
-            0.48 "i have no idea" (Socratic Detour, No Dump)
-          </button>
-          <button type="button" class="btn-small btn-preset"
-            data-concept="CON-REMOTE-FORK" data-criterion="CRIT-CAP-REMOTE-PR" data-capability="CAP-REMOTE-PR" data-mcq="false" data-confidence="medium"
-            data-utterance="I know how to create a branch, edit the README locally, and run git add and git commit, and open a PR, but I get confused between origin, upstream, and my fork.">
-            C5 Mixed Integration (Credits CON-COMMITS, Flags Fork)
-          </button>
-          <button type="button" class="btn-small btn-preset"
-            data-concept="CON-REMOTE-FORK" data-criterion="CRIT-REMOTE-FORK" data-capability="" data-mcq="false" data-confidence="high"
-            data-utterance="I fork the maintainer's upstream repository to create my own personal copy on GitHub (origin), and git push sends my branch to my origin fork.">
-            C2 Remediate CON-REMOTE-FORK (Pops Detour)
-          </button>
-        </div>
+        <details class="collapsible-drawer" style="margin-bottom:0.65rem;">
+          <summary style="padding:0.45rem 0.75rem; font-size:0.8rem;">
+            ⚡ Quick-Fill Sample Learner Responses (6 Test Presets)
+          </summary>
+          <div class="collapsible-drawer-body" style="padding:0.6rem 0.75rem;">
+            <div class="preset-bar" style="margin-bottom:0;">
+              <button type="button" class="btn-small btn-preset"
+                data-concept="CON-REBASE" data-criterion="CRIT-REBASE" data-capability="" data-mcq="true" data-confidence="low"
+                data-utterance="Rebasing replays commits onto a new base creating new SHA hashes and is dangerous on shared public history.">
+                0.16 Rebasing MCQ (Caps at Awareness)
+              </button>
+              <button type="button" class="btn-small btn-preset"
+                data-concept="CON-PULL-REQUESTS" data-criterion="CRIT-PULL-REQUESTS" data-capability="" data-mcq="false" data-confidence="medium"
+                data-utterance="My initial thought is to pull the current state of the repo or instantly deploy to prod.">
+                0.15 Audio-DSP PR Misconception
+              </button>
+              <button type="button" class="btn-small btn-preset"
+                data-concept="CON-BRANCH-ISOLATION" data-criterion="CRIT-BRANCH-ISOLATION" data-capability="" data-mcq="false" data-confidence="medium"
+                data-utterance="a branch is an off shoot it chould be a feature code revision or some other fearure or version update">
+                0.25 Partial Branch Explanation
+              </button>
+              <button type="button" class="btn-small btn-preset"
+                data-concept="CON-REMOTE-FORK" data-criterion="CRIT-CAP-REMOTE-PR" data-capability="CAP-REMOTE-PR" data-mcq="false" data-confidence="low"
+                data-utterance="i have no idea">
+                0.48 "I have no idea" (Detour)
+              </button>
+              <button type="button" class="btn-small btn-preset"
+                data-concept="CON-REMOTE-FORK" data-criterion="CRIT-CAP-REMOTE-PR" data-capability="CAP-REMOTE-PR" data-mcq="false" data-confidence="medium"
+                data-utterance="I know how to create a branch, edit the README locally, and run git add and git commit, and open a PR, but I get confused between origin, upstream, and my fork.">
+                C5 Mixed Integration
+              </button>
+              <button type="button" class="btn-small btn-preset"
+                data-concept="CON-REMOTE-FORK" data-criterion="CRIT-REMOTE-FORK" data-capability="" data-mcq="false" data-confidence="high"
+                data-utterance="I fork the maintainer's upstream repository to create my own personal copy on GitHub (origin), and git push sends my branch to my origin fork.">
+                C2 Remediate Remote Fork
+              </button>
+            </div>
+          </div>
+        </details>
 
         <input type="hidden" id="input-concept-id" value="CON-BRANCH-ISOLATION" />
         <input type="hidden" id="input-capability-id" value="" />
@@ -845,34 +1235,38 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         <input type="hidden" id="input-activity-id" value="" />
 
         <textarea id="input-learner-utterance" data-testid="input-learner-utterance"
-          placeholder="Type your explanation, command reasoning, or 'i have no idea'..."></textarea>
+          placeholder="Write your explanation in your own words, or type 'i have no idea' for a guided Socratic hint..."></textarea>
 
-        <div class="composer-actions">
-          <label style="font-size:0.78rem; display:flex; align-items:center; gap:0.25rem;">
-            <input type="checkbox" id="input-is-mcq" data-testid="input-is-mcq" />
-            Cued Multiple-Choice (Caps at Awareness)
-          </label>
-          <label style="font-size:0.78rem; display:flex; align-items:center; gap:0.25rem;">
-            <input type="checkbox" id="input-is-delayed-recall" data-testid="input-is-delayed-recall" />
-            Delayed Recall Check (B5)
-          </label>
-          <select id="input-confidence" data-testid="input-confidence">
-            <option value="medium">Confidence: Medium</option>
-            <option value="low">Confidence: Low</option>
-            <option value="high">Confidence: High</option>
-          </select>
-          <select id="input-modality" data-testid="input-modality">
-            <option value="typed">Modality: Typed Text</option>
-            <option value="voice_transcript">Modality: Voice Transcript (§15B)</option>
-          </select>
-          <button type="button" id="btn-voice-dictate" class="btn-small" data-testid="btn-voice-dictate">
-            🎤 Start Voice Dictation (§15B Web Speech API)
-          </button>
+        <div class="composer-actions" style="justify-content:space-between;">
+          <div style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
+            <select id="input-confidence" data-testid="input-confidence" aria-label="Confidence level">
+              <option value="medium">Confidence: Medium</option>
+              <option value="low">Confidence: Low</option>
+              <option value="high">Confidence: High</option>
+            </select>
+            <select id="input-modality" data-testid="input-modality" aria-label="Input modality">
+              <option value="typed">Typed Text</option>
+              <option value="voice_transcript">Voice (§15B)</option>
+            </select>
+            <button type="button" id="btn-voice-dictate" class="btn-small" data-testid="btn-voice-dictate">
+              🎤 Voice Dictate
+            </button>
+          </div>
+          <div style="display:flex; gap:0.65rem; font-size:0.8rem; color:var(--text-secondary);">
+            <label style="display:flex; align-items:center; gap:0.25rem; cursor:pointer;">
+              <input type="checkbox" id="input-is-mcq" data-testid="input-is-mcq" />
+              MCQ Mode
+            </label>
+            <label style="display:flex; align-items:center; gap:0.25rem; cursor:pointer;">
+              <input type="checkbox" id="input-is-delayed-recall" data-testid="input-is-delayed-recall" />
+              Delayed Recall
+            </label>
+          </div>
         </div>
 
-        <div class="composer-actions">
+        <div class="composer-actions" style="margin-top:0.65rem; margin-bottom:0;">
           <button type="submit" id="btn-submit-turn" class="btn-primary" data-testid="btn-submit-turn">
-            Submit Learner Turn (Evaluate &amp; Update Route)
+            Submit Response →
           </button>
           <button type="button" id="btn-direct-explanation" class="btn-warning" data-testid="btn-direct-explanation">
             Switch to Direct Explanation (Marks Attempt Assisted — §3.2)
@@ -884,119 +1278,139 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     <!-- RIGHT PANE: GROUNDED SOURCE READER & PERSISTENT HIGHLIGHTS/NOTES -->
     <section id="pane-right-reader" class="pane" data-testid="pane-right-reader">
       <h2>
-        <span>3. Grounded Source Reader</span>
-        <code>${escapeHtml(vm.sourceSetId)} (Tiers 1–4)</code>
+        <span>3. Reference Reader</span>
+        <code>${escapeHtml(vm.sourceSetId)}</code>
       </h2>
+
+      <nav class="pane-tabs" aria-label="Reference Reader sections">
+        <button type="button" class="pane-tab-btn active" data-pane-group="right" data-target-panel="right-panel-sources">
+          Sources (${vm.sourceChunks.length})
+        </button>
+        <button type="button" class="pane-tab-btn" data-pane-group="right" data-target-panel="right-panel-notes">
+          Notes (<span id="saved-notes-count">${vm.highlightsAndNotes.length}</span>)
+        </button>
+        <button type="button" class="pane-tab-btn" data-pane-group="right" data-target-panel="right-panel-upload">
+          + Add / Review Sources
+        </button>
+      </nav>
 
       <!-- INLINE READER TEXT-SELECTION HIGHLIGHT / NOTE POPOVER (§25 / Slice 1B) -->
       <div id="reader-selection-popover" class="alert-banner resume-banner hidden" data-testid="reader-selection-popover">
-        <strong>Inline Passage Selection (§25 Popover):</strong>
-        <span id="popover-selection-preview"></span>
-        <div class="composer-actions" style="margin-top:0.35rem;">
+        <div>
+          <strong>Selected Passage (§25):</strong>
+          <span id="popover-selection-preview"></span>
+        </div>
+        <div class="composer-actions" style="margin:0;">
           <button type="button" id="btn-popover-highlight" class="btn-small btn-primary" data-testid="btn-popover-highlight">
-            Save Highlight on Selection
+            Save Highlight
           </button>
           <button type="button" id="btn-popover-tutor-note" class="btn-small" data-testid="btn-popover-tutor-note">
-            Add Tutor Note on Selection
+            Add Note
           </button>
         </div>
       </div>
 
-      <h3>Active Source Chunks (Direct #anchor Citations Only — 0.37 Fix)</h3>
-      <div id="source-chunks-list" data-testid="source-chunks-list">
-        ${sourceChunksHtml}
+      <div id="right-panel-sources" class="subtab-panel" data-pane-group="right">
+        <div class="source-filter-bar" aria-label="Filter by source document">
+          ${sourceFilterButtonsHtml}
+        </div>
+        <div id="source-chunks-list" data-testid="source-chunks-list">
+          ${sourceChunksHtml}
+        </div>
       </div>
 
-      <h3>Tier 3 Candidate Sources Pending Learner Approval (§19 / A2)</h3>
-      <ul id="pending-sources-list" class="audit-list" data-testid="pending-sources-list">
-        ${
-          vm.pendingCandidateSources.length === 0
-            ? `<li>No pending Tier 3 community sources awaiting approval.</li>`
-            : vm.pendingCandidateSources
+      <div id="right-panel-notes" class="subtab-panel tab-hidden" data-pane-group="right">
+        <h3>Save Highlight or Tutor Note (§25)</h3>
+        <form id="reader-note-form" class="composer-box" data-testid="reader-note-form" style="margin-bottom:1rem;">
+          <div class="composer-actions">
+            <select id="note-chunk-id" data-testid="note-chunk-id" style="flex:1;">
+              ${vm.sourceChunks
                 .map(
-                  (ps) =>
-                    `<li data-pending-source-id="${escapeHtml(ps.id)}">
-                       <strong>${escapeHtml(ps.title)}</strong> (${escapeHtml(
-                         ps.publisher
-                       )}) · <code>Tier ${ps.trustTier}</code>
-                       <div><a href="${escapeHtml(ps.canonicalUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(
-                         ps.canonicalUrl
-                       )}</a></div>
-                       <div class="composer-actions" style="margin-top:0.3rem;">
-                         <button type="button" class="btn-small btn-primary btn-approve-source" data-source-id="${escapeHtml(
-                           ps.id
-                         )}">Approve into Source Set</button>
-                         <button type="button" class="btn-small btn-warning btn-reject-source" data-source-id="${escapeHtml(
-                           ps.id
-                         )}">Reject</button>
-                       </div>
-                     </li>`
+                  (ch) =>
+                    `<option value="${escapeHtml(ch.chunkId)}">${escapeHtml(
+                      ch.chunkId
+                    )} — ${escapeHtml(ch.sectionHeading)}</option>`
                 )
-                .join("")
-        }
-      </ul>
-
-      <h3>Direct PDF / Reference Upload &amp; Primary Discovery (§18–21 / Pass 5 Rank 3)</h3>
-      <form id="source-upload-form" class="composer-box" data-testid="source-upload-form" style="margin-bottom:0.65rem;">
-        <input type="text" id="upload-source-title" data-testid="upload-source-title"
-          style="width:100%; margin-bottom:0.35rem;" value="Q-SYS / Crestron Field Commissioning Notes" />
-        <div class="composer-actions">
-          <input type="text" id="upload-source-publisher" data-testid="upload-source-publisher"
-            value="Learner Direct Upload" />
-          <select id="upload-source-tier" data-testid="upload-source-tier">
-            <option value="4">Tier 4 · Learner Upload / Reference</option>
-            <option value="1">Tier 1 · Official Manual PDF</option>
-            <option value="2">Tier 2 · Maintainer Reference</option>
-            <option value="3">Tier 3 · Community Blog (Requires Approval)</option>
-          </select>
-        </div>
-        <textarea id="upload-source-text" data-testid="upload-source-text"># Section 1: AEC Reference Rules\nNever route local voice-lift microphones into their own AEC Reference.\n\n## Section 2: Gain Staging\nSet analog mic preamp gain before digital trim.</textarea>
-        <div class="composer-actions">
-          <button type="submit" id="btn-upload-source" class="btn-primary btn-small" data-testid="btn-upload-source">
-            Ingest Direct Upload (SHA-256 Dedupe + #anchor Chunking)
+                .join("")}
+            </select>
+            <select id="note-type" data-testid="note-type">
+              <option value="tutor_note">Tutor Note</option>
+              <option value="highlight">Highlight</option>
+            </select>
+          </div>
+          <input type="text" id="note-selection-text" data-testid="note-selection-text"
+            style="width:100%; margin-bottom:0.45rem;"
+            value="Draft pull requests cannot be merged until marked ready for review." />
+          <input type="text" id="note-learner-comment" data-testid="note-learner-comment"
+            style="width:100%; margin-bottom:0.55rem;"
+            placeholder="Add your question or note on this passage..."
+            value="How does this interact with CODEOWNERS?" />
+          <button type="submit" id="btn-save-note" class="btn-primary btn-small" data-testid="btn-save-note">
+            Save Note
           </button>
-          <button type="button" id="btn-discover-sources" class="btn-small" data-testid="btn-discover-sources">
-            Discover Primary Sources (Python / DSP / PMP)
-          </button>
-        </div>
-      </form>
+        </form>
 
-      <h3>Save Reading Highlight or Contextual Tutor Note (§25 / A8 / 0.42)</h3>
-      <form id="reader-note-form" class="composer-box" data-testid="reader-note-form">
-        <div class="composer-actions">
-          <select id="note-chunk-id" data-testid="note-chunk-id">
-            ${vm.sourceChunks
-              .map(
-                (ch) =>
-                  `<option value="${escapeHtml(ch.chunkId)}">${escapeHtml(
-                    ch.chunkId
-                  )} — ${escapeHtml(ch.sectionHeading)}</option>`
-              )
-              .join("")}
-          </select>
-          <select id="note-type" data-testid="note-type">
-            <option value="tutor_note">Tutor Note</option>
-            <option value="highlight">Highlight</option>
-          </select>
-        </div>
-        <input type="text" id="note-selection-text" data-testid="note-selection-text"
-          style="width:100%; margin-bottom:0.4rem;"
-          value="Draft pull requests cannot be merged until marked ready for review." />
-        <input type="text" id="note-learner-comment" data-testid="note-learner-comment"
-          style="width:100%; margin-bottom:0.4rem;"
-          placeholder="Add your question or note on this passage..."
-          value="How does this interact with CODEOWNERS?" />
-        <button type="submit" id="btn-save-note" class="btn-primary btn-small" data-testid="btn-save-note">
-          Persist Reading Highlight / Note
-        </button>
-      </form>
+        <h3>Saved Highlights &amp; Notes</h3>
+        <ul id="saved-notes-list" class="saved-notes-list" data-testid="saved-notes-list">
+          ${savedNotesHtml}
+        </ul>
+      </div>
 
-      <h3>Persisted Highlights &amp; Notes (<span id="saved-notes-count">${
-        vm.highlightsAndNotes.length
-      }</span>)</h3>
-      <ul id="saved-notes-list" class="saved-notes-list" data-testid="saved-notes-list">
-        ${savedNotesHtml}
-      </ul>
+      <div id="right-panel-upload" class="subtab-panel tab-hidden" data-pane-group="right">
+        <h3>Upload Reference Document (§18–21)</h3>
+        <form id="source-upload-form" class="composer-box" data-testid="source-upload-form" style="margin-bottom:1rem;">
+          <input type="text" id="upload-source-title" data-testid="upload-source-title"
+            style="width:100%; margin-bottom:0.45rem;" value="Q-SYS / Crestron Field Commissioning Notes" />
+          <div class="composer-actions">
+            <input type="text" id="upload-source-publisher" data-testid="upload-source-publisher"
+              style="flex:1;" value="Learner Direct Upload" />
+            <select id="upload-source-tier" data-testid="upload-source-tier">
+              <option value="4">Tier 4 · Learner Upload</option>
+              <option value="1">Tier 1 · Official Manual</option>
+              <option value="2">Tier 2 · Maintainer Docs</option>
+              <option value="3">Tier 3 · Community Blog</option>
+            </select>
+          </div>
+          <textarea id="upload-source-text" data-testid="upload-source-text"># Section 1: AEC Reference Rules\nNever route local voice-lift microphones into their own AEC Reference.\n\n## Section 2: Gain Staging\nSet analog mic preamp gain before digital trim.</textarea>
+          <div class="composer-actions" style="margin-bottom:0;">
+            <button type="submit" id="btn-upload-source" class="btn-primary btn-small" data-testid="btn-upload-source">
+              Upload &amp; Chunk Document
+            </button>
+            <button type="button" id="btn-discover-sources" class="btn-small" data-testid="btn-discover-sources">
+              Discover Primary Sources
+            </button>
+          </div>
+        </form>
+
+        <h3>Tier 3 Candidate Sources Pending Approval (§19)</h3>
+        <ul id="pending-sources-list" class="audit-list" data-testid="pending-sources-list">
+          ${
+            vm.pendingCandidateSources.length === 0
+              ? `<li>No pending Tier 3 community sources awaiting approval.</li>`
+              : vm.pendingCandidateSources
+                  .map(
+                    (ps) =>
+                      `<li data-pending-source-id="${escapeHtml(ps.id)}">
+                         <strong>${escapeHtml(ps.title)}</strong> (${escapeHtml(
+                           ps.publisher
+                         )}) · <code>Tier ${ps.trustTier}</code>
+                         <div><a href="${escapeHtml(ps.canonicalUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+                           ps.canonicalUrl
+                         )}</a></div>
+                         <div class="composer-actions" style="margin-top:0.4rem; margin-bottom:0;">
+                           <button type="button" class="btn-small btn-primary btn-approve-source" data-source-id="${escapeHtml(
+                             ps.id
+                           )}">Approve into Source Set</button>
+                           <button type="button" class="btn-small btn-warning btn-reject-source" data-source-id="${escapeHtml(
+                             ps.id
+                           )}">Reject</button>
+                         </div>
+                       </li>`
+                  )
+                  .join("")
+          }
+        </ul>
+      </div>
     </section>
   </main>
 
@@ -1027,8 +1441,54 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         return res.json();
       }
 
+      function activatePaneTab(group, targetPanelId) {
+        document.querySelectorAll('.pane-tab-btn[data-pane-group="' + group + '"]').forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-target-panel") === targetPanelId);
+        });
+        document.querySelectorAll('.subtab-panel[data-pane-group="' + group + '"]').forEach((p) => {
+          p.classList.toggle("tab-hidden", p.id !== targetPanelId);
+        });
+      }
+
+      document.querySelectorAll(".pane-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activatePaneTab(btn.getAttribute("data-pane-group"), btn.getAttribute("data-target-panel"));
+        });
+      });
+
+      const themeBtn = document.getElementById("btn-theme-toggle");
+      if (themeBtn) {
+        const savedTheme = localStorage.getItem("learningtool_theme") || "light";
+        document.documentElement.setAttribute("data-theme", savedTheme);
+        themeBtn.textContent = savedTheme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+        themeBtn.addEventListener("click", () => {
+          const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", cur);
+          localStorage.setItem("learningtool_theme", cur);
+          themeBtn.textContent = cur === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+        });
+      }
+
+      document.querySelectorAll(".source-filter-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          const filterVal = pill.getAttribute("data-filter-source") || "ALL";
+          document.querySelectorAll(".source-filter-pill").forEach((p) => p.classList.remove("active"));
+          pill.classList.add("active");
+          document.querySelectorAll(".source-chunk-card").forEach((card) => {
+            const strongEl = card.querySelector(".chunk-header strong");
+            const title = strongEl ? strongEl.textContent : "";
+            card.style.display = filterVal === "ALL" || title === filterVal ? "" : "none";
+          });
+        });
+      });
+
       function scrollToSourceChunk(chunkId) {
+        activatePaneTab("right", "right-panel-sources");
+        document.querySelectorAll(".source-filter-pill").forEach((p, idx) => {
+          p.classList.toggle("active", idx === 0);
+        });
         document.querySelectorAll(".source-chunk-card").forEach((el) => {
+          el.style.display = "";
           el.classList.remove("active-anchor-highlight");
         });
         const target = document.getElementById("chunk-" + chunkId);
@@ -1315,6 +1775,10 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       });
 
       document.getElementById("btn-launch-diagram").addEventListener("click", async () => {
+        const drawer = document.getElementById("diagram-drawer");
+        if (drawer) {
+          drawer.open = !drawer.open;
+        }
         const data = await postJson("/api/workspace/start-activity", {
           goalId: currentVm.activeGoal.id,
           activityScope: "interactive_diagram",
@@ -1339,6 +1803,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
 
       document.querySelectorAll(".btn-prefill-note").forEach((btn) => {
         btn.addEventListener("click", () => {
+          activatePaneTab("right", "right-panel-notes");
           document.getElementById("note-chunk-id").value = btn.getAttribute("data-chunk-id");
           document.getElementById("note-selection-text").value = btn.getAttribute("data-selection");
           document.getElementById("note-learner-comment").focus();

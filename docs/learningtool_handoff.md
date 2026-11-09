@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "11"
+version: "12"
 created: 2026-11-01
 updated: 2026-11-08
 tool:    antigravity
-r_id:    R29
+r_id:    R31
 ---
 
 # learningtool — Handoff
 
-## Current State — R29 · 2026-11-08 18:38 · antigravity
-Goal:       Execute `/kickoff_eng_review` (`Passes 1–6` + independent `steel_and_straw_men` subagent review) for `Slice 2` (`G1–G5`) and launch the local 3-Pane Workspace UAT server (`http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`).
-State:      Completed `Slice 2` `/kickoff_eng_review` (`Passes 1–6` in `docs/learningtool_design_plan.md` `v04`, incorporating independent `steel_and_straw_men` critic `b733f9c5-a16c-41d9-8046-a4dd09353f10` revisions for raw binary `application/pdf` streaming, stateful `node:sqlite` WAL + async `SupabaseSyncBridge`, and deterministic DAG edge sanitization); relaunched local 3-Pane Workspace UAT server (`task-980` on `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`).
-Files:      `docs/learningtool_design_plan.md`, `docs/learningtool_artifacts_index.md`, `docs/learningtool_handoff.md`
-Next step:  Await owner review of the running 3-Pane Workspace UI (`http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`) and approval of `Slice 2A` in `docs/learningtool_design_plan.md` (`v04`).
+## Current State — R31 · 2026-11-08 19:16 · antigravity
+Goal:       Overhaul the 3-Pane Workspace UI & layout (`src/ui/workspace-renderer.ts`) for high legibility, segmented pane sub-navigation, collapsible drawers, and light/dark reading themes while keeping all 42 automated tests passing (`42/42`).
+State:      Overhauled `src/ui/workspace-renderer.ts` with a default Daylight Reading Theme + persisted Dark Mode toggle (`#btn-theme-toggle`), segmented Left Pane sub-navigation tabs (`Topics`, `Capabilities`, `Evidence`, `+ Goal`), segmented Right Pane sub-navigation tabs (`Sources` with a horizontal Source Document Filter Bar, `Notes`, `+ Add / Review Sources`), collapsible `<details>` drawers in the Center Pane for the 8-step PR diagram and Phase 0 quick-fill presets, and a compact `⚙️ Simulation & State Tools` dropdown in the header; verified `npm test` (`42/42` passing across 5 suites) and restarted the UAT server (`task-1049` on `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`).
+Files:      `src/ui/workspace-renderer.ts`, `docs/learningtool_handoff.md`
+Next step:  Await owner review of the redesigned 3-Pane Workspace UI (`http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`) and approval to proceed with `Slice 2A` (`docs/learningtool_design_plan.md` `v04`).
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`).
 
@@ -36,5 +36,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-02] | R22 | Execute `/fix_code all` with strict "Skip-on-Ambiguity" inside the standard sandbox (`BypassSandbox: false`), fixing 27 of 33 findings across 19 atomic commits (`9/9 High`, `13/18 Medium`, `5/6 Low`, `42/42` tests passing) and skipping `P2, P3, P7, S1, S2, S8` | Ruled out disabling sandbox protections while unattended and ruled out guessing on unmeasured micro-optimizations (`P2, P3, P7`) or breaking Phase 0 regression fixtures/contracts (`S1, S2, S8`).
 - [2026-11-03] | R24 | Create private GitHub remote (`https://github.com/jjudge1901/learningtool`) via `gh repo create learningtool --private --source=. --remote=origin --push` and track `origin/main` | Follows `60_multi-agent.md` §8–§9 standard for cross-machine git continuity.
 - [2026-11-08] | R29 | Scope `Slice 2` `/kickoff_eng_review` (`docs/learningtool_design_plan.md` `v04`) across all 5 remaining V1 gaps (`G1–G5`), adopting raw binary `application/pdf` streaming, stateful `node:sqlite` WAL + async `SupabaseSyncBridge`, and deterministic DAG edge sanitization per independent `steel_and_straw_men` review (`b733f9c5-a16c-41d9-8046-a4dd09353f10`) | Ruled out `100 MB` Base64-in-JSON uploads (OOM risk) and stateless `vercel.json` SQLite deployments (cold-start data loss).
+- [2026-11-08] | R31 | Overhaul `src/ui/workspace-renderer.ts` with a default Daylight Reading Theme (`light` + persisted `dark` toggle), segmented sub-navigation tabs in Left & Right panes (`Topics`, `Capabilities`, `Evidence`, `+ Goal`, `Sources`, `Notes`, `+ Add / Review Sources`), a Source Document Filter Bar, collapsible `<details>` drawers for the 8-step PR diagram and Phase 0 presets, and a header `⚙️ Simulation & State Tools` dropdown | Eliminates vertical scroll overload and low-contrast dark-slate fatigue while keeping all DOM IDs and `data-testid` attributes in SSR HTML so all 42 automated tests pass (`42/42`).
 
 ## Corrections
