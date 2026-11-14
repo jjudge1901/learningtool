@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "12"
+version: "13"
 created: 2026-11-01
-updated: 2026-11-08
+updated: 2026-11-13
 tool:    antigravity
-r_id:    R31
+r_id:    R37
 ---
 
 # learningtool — Handoff
 
-## Current State — R31 · 2026-11-08 19:16 · antigravity
-Goal:       Overhaul the 3-Pane Workspace UI & layout (`src/ui/workspace-renderer.ts`) for high legibility, segmented pane sub-navigation, collapsible drawers, and light/dark reading themes while keeping all 42 automated tests passing (`42/42`).
-State:      Overhauled `src/ui/workspace-renderer.ts` with a default Daylight Reading Theme + persisted Dark Mode toggle (`#btn-theme-toggle`), segmented Left Pane sub-navigation tabs (`Topics`, `Capabilities`, `Evidence`, `+ Goal`), segmented Right Pane sub-navigation tabs (`Sources` with a horizontal Source Document Filter Bar, `Notes`, `+ Add / Review Sources`), collapsible `<details>` drawers in the Center Pane for the 8-step PR diagram and Phase 0 quick-fill presets, and a compact `⚙️ Simulation & State Tools` dropdown in the header; verified `npm test` (`42/42` passing across 5 suites) and restarted the UAT server (`task-1049` on `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`).
-Files:      `src/ui/workspace-renderer.ts`, `docs/learningtool_handoff.md`
-Next step:  Await owner review of the redesigned 3-Pane Workspace UI (`http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`) and approval to proceed with `Slice 2A` (`docs/learningtool_design_plan.md` `v04`).
+## Current State — R37 · 2026-11-13 20:45 · antigravity
+Goal:       Build both UI layout candidates (`ui-option-a` and `ui-option-b`) in parallel via isolated `share` git worktree subagents (`05e0a584-69ca-4728-abf4-374ef66c8c9a` and `38cb967b-29d4-40b2-88a3-1f6fb2fa824f`) and launch both live side-by-side (`port 3000` and `port 3001`) for owner comparison.
+State:      Completed parallel worktree builds on branch `ui-option-a` (`df2e75c` — Collapsible 2-Pane Split + Compact Scannable Topic Checklist + Plain-English Labels, `42/42` tests passing) and branch `ui-option-b` (`6289f6a` — Single-Stage Guided Flow across `1. 🗺️ Study Plan`, `2. 💬 Socratic Coach`, and `3. 📚 Library & Notes`, `42/42` tests passing); launched live UAT servers on `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` (`task-1132`, Option A) and `http://127.0.0.1:3001/workspace/GOAL-GIT-PR-01` (`task-1133`, Option B).
+Files:      `src/ui/workspace-renderer.ts` (branches `ui-option-a` & `ui-option-b`), `docs/learningtool_handoff.md` (`main`)
+Next step:  Await owner comparison of Option A (`http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`) vs. Option B (`http://127.0.0.1:3001/workspace/GOAL-GIT-PR-01`) to merge the winning UI (or a hybrid) into `main`.
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`).
 
@@ -37,5 +37,6 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-03] | R24 | Create private GitHub remote (`https://github.com/jjudge1901/learningtool`) via `gh repo create learningtool --private --source=. --remote=origin --push` and track `origin/main` | Follows `60_multi-agent.md` §8–§9 standard for cross-machine git continuity.
 - [2026-11-08] | R29 | Scope `Slice 2` `/kickoff_eng_review` (`docs/learningtool_design_plan.md` `v04`) across all 5 remaining V1 gaps (`G1–G5`), adopting raw binary `application/pdf` streaming, stateful `node:sqlite` WAL + async `SupabaseSyncBridge`, and deterministic DAG edge sanitization per independent `steel_and_straw_men` review (`b733f9c5-a16c-41d9-8046-a4dd09353f10`) | Ruled out `100 MB` Base64-in-JSON uploads (OOM risk) and stateless `vercel.json` SQLite deployments (cold-start data loss).
 - [2026-11-08] | R31 | Overhaul `src/ui/workspace-renderer.ts` with a default Daylight Reading Theme (`light` + persisted `dark` toggle), segmented sub-navigation tabs in Left & Right panes (`Topics`, `Capabilities`, `Evidence`, `+ Goal`, `Sources`, `Notes`, `+ Add / Review Sources`), a Source Document Filter Bar, collapsible `<details>` drawers for the 8-step PR diagram and Phase 0 presets, and a header `⚙️ Simulation & State Tools` dropdown | Eliminates vertical scroll overload and low-contrast dark-slate fatigue while keeping all DOM IDs and `data-testid` attributes in SSR HTML so all 42 automated tests pass (`42/42`).
+- [2026-11-13] | R37 | Build and verify both UI layout candidates in parallel on dedicated git branches (`ui-option-a` at `df2e75c` and `ui-option-b` at `6289f6a`) using isolated `share` git worktree subagents (`05e0a584-69ca-4728-abf4-374ef66c8c9a` and `38cb967b-29d4-40b2-88a3-1f6fb2fa824f`) and serve them side-by-side on ports `3000` and `3001` | Allows direct interactive A/B comparison in two browser tabs before merging the preferred design into `main`.
 
 ## Corrections
