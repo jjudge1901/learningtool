@@ -1,13 +1,18 @@
 /**
  * Responsive 3-Pane Workspace SSR + Interactive Client Renderer (src/ui/workspace-renderer.ts)
- * Renders the complete 3-Pane Git/GitHub Learning Workspace (`Slice 1A.2`):
- * - Left Pane: Living Syllabus, Top 3 Priorities, Remediation Detour Banner, Capability Path,
- *   Concept Graph Cards (with 0.18 Anomaly & Awareness Cap badges), and Epistemic Audit Logs.
- * - Center Pane: Learning View, Borrowed 8-Step Interactive PR Diagram (0.30), Two-Stage
- *   Integration Challenge (0.47), Docked Socratic Tutor, and the §3.2
- *   "Switch to Direct Explanation (Marks Attempt Assisted)" button (Pass 5 Rank 3).
- * - Right Pane: Grounded Source Reader across Tiers 1-4 with direct `#anchor` deep links
- *   (never Google Search URLs, 0.37-0.38), §21 Conflict Callouts, and persistent Highlights/Notes (0.42).
+ * Option A: Collapsible 2-Pane Split + Compact Scannable Topic Checklist + Plain-English Consumer Polish
+ *
+ * Renders the complete Git/GitHub Learning Workspace (`Slice 1A.2` + `Slice 1B`):
+ * - Top Header: Visual Identity (`Layout A · Collapsible Split`), Collapse Toggles (`☰ Hide Topics`,
+ *   `📖 Hide Reader`, `🎯 Rubric`), Active Goal Selector, Session Budget & Simulation Tools.
+ * - Left Pane (290px collapsible): Compact Scannable Topic Checklist with status icons (`✅`, `🔵`, `⚠️`, `⚪`),
+ *   human-readable level badges, progressive-disclosure `<details class="topic-card-details">` for
+ *   descriptions/prerequisites/rubrics, Capability Milestones, Epistemic Evidence Audit Log, and Goal Creator.
+ * - Center Pane: Clean Active Topic Card with collapsible Rubric Checklist Drawer (`#rubric-drawer`),
+ *   Borrowed 8-Step Interactive PR Diagram (0.30), Plain-English Socratic Dialogue Stream, and
+ *   Uncluttered Learner Composer with a progressive-disclosure drawer for Practice Modes, Confidence & Presets.
+ * - Right Pane (collapsible): Grounded Reference Reader across Tiers 1-4 with comfortable 65ch reading width,
+ *   direct `#anchor` deep links (never Google Search URLs, 0.37-0.38), §21 Conflict Callouts, and Notes/Highlights.
  */
 
 import type { WorkspaceViewModel } from "../server/workspace-service.ts";
@@ -28,15 +33,63 @@ const TIER_LABELS: Record<number, string> = {
   4: "Tier 4 · Supplemental",
 };
 
+const LEVEL_LABELS: Record<string, string> = {
+  unverified: "Unverified",
+  awareness: "Awareness",
+  working_knowledge: "Working Knowledge",
+  proficiency: "Proficiency",
+  mastery: "Mastery",
+};
+
+function formatLevelLabel(level: string): string {
+  return LEVEL_LABELS[level] ?? level.replace(/_/g, " ");
+}
+
+function formatSubcheckLabel(subcheck: string): string {
+  const words = subcheck.replace(/_/g, " ").trim();
+  if (!words) return subcheck;
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function getTopicStatusIcon(
+  currentLevel: string,
+  prerequisiteAnomalyFlag: boolean,
+  isPriority: boolean
+): string {
+  if (prerequisiteAnomalyFlag) return "⚠️";
+  if (
+    currentLevel === "working_knowledge" ||
+    currentLevel === "proficiency" ||
+    currentLevel === "mastery"
+  ) {
+    return "✅";
+  }
+  if (isPriority) return "🔵";
+  return "⚪";
+}
+
 export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
   const initialJson = JSON.stringify(vm).replace(/</g, "\\u003c");
+
+  const conceptNameMap = new Map<string, string>(
+    vm.concepts.map((c) => [c.id, c.canonicalName])
+  );
+
+  const defaultConcept =
+    vm.concepts.find((c) => c.id === "CON-BRANCH-ISOLATION") ?? vm.concepts[0];
+  const defaultConceptName =
+    defaultConcept?.canonicalName ?? "Branch Isolation & Feature Branches";
+  const defaultSubchecks = defaultConcept?.criterion?.binarySubchecks ?? [
+    "states_offshoot_or_feature_purpose",
+    "states_mainline_isolation_non_impact",
+  ];
 
   const goalOptionsHtml = vm.goals
     .map(
       (g) =>
         `<option value="${escapeHtml(g.id)}" ${
           g.id === vm.activeGoal.id ? "selected" : ""
-        }>${escapeHtml(g.id)} — ${escapeHtml(g.title)}</option>`
+        }>${escapeHtml(g.title)} (${escapeHtml(g.id)})</option>`
     )
     .join("");
 
@@ -59,13 +112,14 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     : `<div id="drift-alert-banner" class="alert-banner drift-banner hidden" data-testid="drift-alert-banner"></div>`;
 
   const topPrioritiesHtml = vm.syllabusRoute.topPriorities
-    .map(
-      (cid, idx) =>
-        `<li class="priority-item" data-concept-id="${escapeHtml(cid)}">
+    .map((cid, idx) => {
+      const friendlyName = conceptNameMap.get(cid) ?? cid;
+      return `<li class="priority-item" data-concept-id="${escapeHtml(cid)}" title="Click to focus on ${escapeHtml(friendlyName)}">
            <span class="priority-rank">#${idx + 1}</span>
-           <code>${escapeHtml(cid)}</code>
-         </li>`
-    )
+           <span class="priority-name">${escapeHtml(friendlyName)}</span>
+           <code class="subtle-code">${escapeHtml(cid)}</code>
+         </li>`;
+    })
     .join("");
 
   const capabilitiesHtml = vm.capabilities
@@ -74,8 +128,8 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         `<div class="node-card capability-card" data-capability-id="${escapeHtml(cap.id)}">
            <div class="node-header">
              <strong>${escapeHtml(cap.sequenceOrder.toString())}. ${escapeHtml(cap.title)}</strong>
-             <span class="level-badge level-${escapeHtml(cap.competencyState.currentLevel)}">${escapeHtml(
-               cap.competencyState.currentLevel
+             <span class="level-badge level-${escapeHtml(cap.competencyState.currentLevel)}" data-level="${escapeHtml(cap.competencyState.currentLevel)}">${escapeHtml(
+               formatLevelLabel(cap.competencyState.currentLevel)
              )}</span>
            </div>
            <div class="node-meta">
@@ -101,8 +155,14 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     .join("");
 
   const conceptsHtml = vm.concepts
-    .map((con) => {
+    .map((con, idx) => {
       const st = con.competencyState;
+      const isPriority = vm.syllabusRoute.topPriorities.includes(con.id);
+      const statusIcon = getTopicStatusIcon(
+        st.currentLevel,
+        st.prerequisiteAnomalyFlag,
+        isPriority
+      );
       const anomalyBadge = st.prerequisiteAnomalyFlag
         ? `<span class="flag-badge anomaly-badge" data-testid="anomaly-${escapeHtml(
             con.id
@@ -117,49 +177,83 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           )}</span>`
         : "";
 
-      return `<div class="node-card concept-card" id="concept-card-${escapeHtml(
+      const isDefaultActive = con.id === (defaultConcept?.id ?? "CON-BRANCH-ISOLATION");
+
+      return `<div class="node-card concept-card compact-topic-card ${
+        isDefaultActive ? "active-selected-card" : ""
+      }" id="concept-card-${escapeHtml(con.id)}" data-concept-id="${escapeHtml(
         con.id
-      )}" data-concept-id="${escapeHtml(con.id)}">
-        <div class="node-header">
-          <strong>${escapeHtml(con.canonicalName)}</strong>
+      )}" data-criterion-id="${escapeHtml(con.criterion?.id ?? "")}">
+        <div class="topic-primary-row" data-select-concept="${escapeHtml(
+          con.id
+        )}" data-select-criterion="${escapeHtml(con.criterion?.id ?? "")}">
+          <div class="topic-title-group">
+            <span class="topic-status-icon" id="status-icon-${escapeHtml(
+              con.id
+            )}" aria-hidden="true">${statusIcon}</span>
+            <strong class="topic-canonical-name">${idx + 1}. ${escapeHtml(
+              con.canonicalName
+            )}</strong>
+          </div>
           <span class="level-badge level-${escapeHtml(
             st.currentLevel
-          )}" data-testid="level-${escapeHtml(con.id)}">${escapeHtml(st.currentLevel)}</span>
+          )}" data-testid="level-${escapeHtml(con.id)}" data-level="${escapeHtml(
+            st.currentLevel
+          )}">${escapeHtml(formatLevelLabel(st.currentLevel))}</span>
         </div>
-        <div class="node-meta">
-          <code>${escapeHtml(con.id)}</code>
-          <span>Target: <code>${escapeHtml(con.targetCompetencyLevel)}</code></span>
-          ${anomalyBadge}
-          ${uncertaintyBadge}
-          ${retentionInfo}
-        </div>
-        <p class="node-desc">${escapeHtml(con.description)}</p>
-        ${
-          con.prerequisites.length > 0
-            ? `<div class="prereq-list">Requires: ${con.prerequisites
-                .map((p) => `<code>${escapeHtml(p.prerequisiteId)}</code> (${escapeHtml(p.requiredLevel)})`)
-                .join(", ")}</div>`
-            : ""
-        }
-        ${
-          con.criterion
-            ? `<div class="criterion-box">
-                 <div class="criterion-stmt"><strong>${escapeHtml(
-                   con.criterion.id
-                 )}:</strong> ${escapeHtml(con.criterion.criterionStatement)}</div>
-                 <div class="subchecks-list">Sub-checks: ${con.criterion.binarySubchecks
-                   .map((sc) => `<code>${escapeHtml(sc)}</code>`)
-                   .join(" · ")}</div>
-                 <button type="button" class="btn-secondary btn-small btn-select-target"
+        <div class="node-meta">${anomalyBadge}${uncertaintyBadge}${retentionInfo}</div>
+        <div class="topic-card-actions">
+          <details class="topic-card-details">
+            <summary>Details &amp; Rubric</summary>
+            <div class="topic-details-body">
+              <div class="topic-tech-meta">
+                <code>${escapeHtml(con.id)}</code>
+                <span>Target: <code>${escapeHtml(con.targetCompetencyLevel)}</code></span>
+              </div>
+              <p class="node-desc">${escapeHtml(con.description)}</p>
+              ${
+                con.prerequisites.length > 0
+                  ? `<div class="prereq-list">Requires: ${con.prerequisites
+                      .map(
+                        (p) =>
+                          `<code>${escapeHtml(p.prerequisiteId)}</code> (${escapeHtml(
+                            formatLevelLabel(p.requiredLevel)
+                          )})`
+                      )
+                      .join(", ")}</div>`
+                  : ""
+              }
+              ${
+                con.criterion
+                  ? `<div class="criterion-box">
+                       <div class="criterion-stmt"><strong>${escapeHtml(
+                         con.criterion.id
+                       )}:</strong> ${escapeHtml(con.criterion.criterionStatement)}</div>
+                       <div class="subchecks-list">Rubric checks: ${con.criterion.binarySubchecks
+                         .map(
+                           (sc) =>
+                             `<span class="subcheck-tag">${escapeHtml(
+                               formatSubcheckLabel(sc)
+                             )} <code class="sr-only">${escapeHtml(sc)}</code></span>`
+                         )
+                         .join(" · ")}</div>
+                     </div>`
+                  : ""
+              }
+            </div>
+          </details>
+          ${
+            con.criterion
+              ? `<button type="button" class="btn-secondary btn-small btn-select-target"
                    data-concept-id="${escapeHtml(con.id)}"
                    data-capability-id=""
                    data-criterion-id="${escapeHtml(con.criterion.id)}"
                    data-scope="concept_exercise">
-                   Practice / Verify ${escapeHtml(con.id)}
-                 </button>
-               </div>`
-            : ""
-        }
+                   Practice Topic
+                 </button>`
+              : ""
+          }
+        </div>
       </div>`;
     })
     .join("");
@@ -178,13 +272,14 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
              <span class="publisher-label">(${escapeHtml(ch.publisher)})</span>
            </div>
            <div class="chunk-section-title">
-             <span>Section: <strong>${escapeHtml(ch.sectionHeading)}</strong></span>
+             <span class="chunk-heading-text">${escapeHtml(ch.sectionHeading)}</span>
              <a class="direct-anchor-link" href="${escapeHtml(
                ch.directUrlWithAnchor
              )}" target="_blank" rel="noopener noreferrer" data-testid="source-link-${escapeHtml(
                ch.chunkId
-             )}">
-               ${escapeHtml(ch.directUrlWithAnchor)}
+             )}" title="${escapeHtml(ch.directUrlWithAnchor)}">
+               Open Source #${escapeHtml(ch.anchorSlug)} ↗
+               <span class="sr-only">${escapeHtml(ch.directUrlWithAnchor)}</span>
              </a>
            </div>
            <div class="chunk-authority">${escapeHtml(ch.authorityJustification)}</div>
@@ -201,7 +296,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
              <button type="button" class="btn-secondary btn-small btn-prefill-note"
                data-chunk-id="${escapeHtml(ch.chunkId)}"
                data-selection="${escapeHtml(ch.contentMarkdown.slice(0, 90))}">
-               + Highlight / Add Tutor Note on ${escapeHtml(ch.chunkId)}
+               + Highlight / Add Note
              </button>
            </div>
          </article>`
@@ -210,18 +305,18 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
 
   const savedNotesHtml =
     vm.highlightsAndNotes.length === 0
-      ? `<li class="empty-note">No reading highlights or tutor notes saved yet.</li>`
+      ? `<li class="empty-note">No reading highlights or tutor notes saved yet. Select any passage in the reader to save one.</li>`
       : vm.highlightsAndNotes
           .map(
             (n) =>
               `<li class="saved-note-item" data-note-id="${escapeHtml(n.id)}">
-                 <div><strong>[${escapeHtml(n.noteType)}]</strong> on <code>${escapeHtml(
-                   n.sourceChunkId
-                 )}</code> — <a href="${escapeHtml(n.directUrlWithAnchor)}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+                 <div><strong>${n.noteType === "highlight" ? "Highlight" : "Tutor Note"}</strong> · <a href="${escapeHtml(
                    n.directUrlWithAnchor
-                 )}</a></div>
+                 )}" target="_blank" rel="noopener noreferrer">Source Passage ↗</a> <code class="subtle-code">${escapeHtml(
+                   n.sourceChunkId
+                 )}</code></div>
                  <blockquote>"${escapeHtml(n.selectionText)}"</blockquote>
-                 <div>Learner comment: ${escapeHtml(n.learnerComment)}</div>
+                 <div>Learner note: ${escapeHtml(n.learnerComment)}</div>
                </li>`
           )
           .join("");
@@ -236,12 +331,23 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     ),
   ].join("");
 
+  const defaultRubricChecklistHtml = defaultSubchecks
+    .map(
+      (sc) =>
+        `<li class="rubric-check-item" data-subcheck="${escapeHtml(sc)}">
+           <span class="rubric-check-icon">⬜</span>
+           <span>${escapeHtml(formatSubcheckLabel(sc))}</span>
+           <code class="sr-only">${escapeHtml(sc)}</code>
+         </li>`
+    )
+    .join("");
+
   return `<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Adaptive Mastery Learning Platform — ${escapeHtml(vm.activeGoal.title)}</title>
+  <title>Adaptive Mastery Learning Platform (Option A) — ${escapeHtml(vm.activeGoal.title)}</title>
   <style>
     :root, [data-theme="light"] {
       color-scheme: light;
@@ -313,15 +419,30 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     }
     code {
       font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.84em;
+      font-size: 0.82em;
       background: var(--accent-soft);
       color: var(--accent-strong);
-      padding: 0.12rem 0.4rem;
+      padding: 0.1rem 0.38rem;
       border-radius: 5px;
       font-weight: 500;
     }
     [data-theme="dark"] code {
       color: var(--accent);
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .subtle-code {
+      font-size: 0.72rem;
+      opacity: 0.75;
     }
 
     /* TOP NAVIGATION BAR */
@@ -333,27 +454,26 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.65rem 1.5rem;
+      gap: 0.65rem;
+      padding: 0.6rem 1.25rem;
       background: var(--bg-header);
       border-bottom: 1px solid var(--border-strong);
       box-shadow: var(--shadow-sm);
     }
-    .header-left, .header-right {
+    .header-left, .header-center-toggles, .header-right {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.65rem;
+      gap: 0.5rem;
     }
     .brand-title {
       font-weight: 800;
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       letter-spacing: -0.01em;
       color: var(--text-main);
       display: flex;
       align-items: center;
       gap: 0.45rem;
-      margin-right: 0.25rem;
     }
     .brand-dot {
       width: 10px;
@@ -362,13 +482,23 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       background: var(--accent);
       display: inline-block;
     }
+    .layout-identity-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      background: var(--purple-soft);
+      color: var(--purple);
+      border: 1px solid var(--purple);
+      letter-spacing: 0.01em;
+    }
     select, input[type="text"], textarea {
       background: var(--bg-pane);
       color: var(--text-main);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      padding: 0.5rem 0.75rem;
-      font-size: 0.9rem;
+      padding: 0.45rem 0.7rem;
+      font-size: 0.88rem;
       font-family: inherit;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
@@ -381,8 +511,8 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       cursor: pointer;
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      padding: 0.5rem 0.85rem;
-      font-size: 0.86rem;
+      padding: 0.48rem 0.85rem;
+      font-size: 0.85rem;
       font-weight: 600;
       font-family: inherit;
       color: var(--text-main);
@@ -395,6 +525,14 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     button:hover {
       background: var(--bg-card-hover);
       border-color: var(--accent);
+    }
+    .btn-pane-toggle.active-pane-toggle {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-strong);
+    }
+    [data-theme="dark"] .btn-pane-toggle.active-pane-toggle {
+      color: var(--accent);
     }
     .btn-primary {
       background: var(--accent);
@@ -415,14 +553,14 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       filter: brightness(0.96);
     }
     .btn-small {
-      padding: 0.35rem 0.68rem;
-      font-size: 0.8rem;
+      padding: 0.32rem 0.65rem;
+      font-size: 0.79rem;
       border-radius: 6px;
     }
     .status-pill {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
-      padding: 0.28rem 0.65rem;
+      padding: 0.24rem 0.6rem;
       border-radius: 999px;
       background: var(--bg-card);
       color: var(--text-secondary);
@@ -442,8 +580,8 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       list-style: none;
       cursor: pointer;
       user-select: none;
-      padding: 0.38rem 0.75rem;
-      font-size: 0.82rem;
+      padding: 0.34rem 0.7rem;
+      font-size: 0.79rem;
       font-weight: 600;
       border-radius: 8px;
       background: var(--bg-card);
@@ -460,11 +598,11 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       position: absolute;
       right: 0;
       top: calc(100% + 6px);
-      width: 320px;
+      width: 310px;
       background: var(--bg-pane);
       border: 1px solid var(--border-strong);
       border-radius: 12px;
-      padding: 0.75rem;
+      padding: 0.7rem;
       box-shadow: var(--shadow-md);
       display: flex;
       flex-direction: column;
@@ -479,16 +617,16 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     /* BANNERS */
     .banners-strip {
       max-width: 1760px;
-      margin: 0.65rem auto 0;
-      padding: 0 1.5rem;
+      margin: 0.55rem auto 0;
+      padding: 0 1.25rem;
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: 0.45rem;
     }
     .alert-banner {
-      padding: 0.7rem 1rem;
+      padding: 0.6rem 0.95rem;
       border-radius: 10px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       line-height: 1.5;
     }
     .detour-banner {
@@ -513,28 +651,43 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     }
     .hidden { display: none !important; }
 
-    /* MAIN 3-PANE WORKSPACE LAYOUT */
+    /* OPTION A: COLLAPSIBLE 2-PANE / 3-PANE SPLIT WORKSPACE GRID */
     .three-pane-grid {
       max-width: 1760px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 360px minmax(540px, 1.25fr) minmax(420px, 1fr);
-      gap: 1.15rem;
-      padding: 0.85rem 1.5rem 2rem;
+      grid-template-columns: 290px minmax(520px, 1.15fr) minmax(440px, 1fr);
+      gap: 1rem;
+      padding: 0.75rem 1.25rem 2rem;
       align-items: start;
+      transition: grid-template-columns 0.2s ease;
     }
-    body.focus-mode-center .three-pane-grid {
-      grid-template-columns: 300px minmax(640px, 1.6fr) minmax(380px, 0.9fr);
+    body.left-collapsed #pane-left-syllabus {
+      display: none;
     }
-    @media (max-width: 1320px) {
+    body.right-collapsed #pane-right-reader {
+      display: none;
+    }
+    body.left-collapsed:not(.right-collapsed) .three-pane-grid {
+      grid-template-columns: minmax(520px, 1.15fr) minmax(440px, 1fr);
+    }
+    body.right-collapsed:not(.left-collapsed) .three-pane-grid {
+      grid-template-columns: 290px minmax(520px, 1fr);
+    }
+    body.left-collapsed.right-collapsed .three-pane-grid {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1280px) {
       .three-pane-grid {
-        grid-template-columns: 330px 1fr;
+        grid-template-columns: 280px 1fr;
       }
       #pane-right-reader {
         grid-column: 1 / -1;
       }
     }
-    @media (max-width: 960px) {
+    @media (max-width: 920px) {
       .three-pane-grid {
         grid-template-columns: 1fr;
       }
@@ -544,18 +697,18 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       background: var(--bg-pane);
       border: 1px solid var(--border-strong);
       border-radius: 14px;
-      padding: 1.15rem 1.25rem;
-      height: calc(100vh - 135px);
+      padding: 1rem 1.1rem;
+      height: calc(100vh - 130px);
       min-height: 640px;
       overflow-y: auto;
       box-shadow: var(--shadow-sm);
       scrollbar-width: thin;
     }
     .pane h2 {
-      margin: 0 0 0.75rem;
-      font-size: 1.05rem;
+      margin: 0 0 0.65rem;
+      font-size: 1rem;
       font-weight: 700;
-      padding-bottom: 0.65rem;
+      padding-bottom: 0.55rem;
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
@@ -563,8 +716,8 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       gap: 0.5rem;
     }
     .pane h3 {
-      margin: 1rem 0 0.55rem;
-      font-size: 0.8rem;
+      margin: 0.85rem 0 0.45rem;
+      font-size: 0.76rem;
       font-weight: 700;
       color: var(--text-muted);
       text-transform: uppercase;
@@ -574,12 +727,12 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     /* SEGMENTED PANE TABS */
     .pane-tabs {
       display: flex;
-      gap: 0.35rem;
+      gap: 0.25rem;
       background: var(--bg-card);
-      padding: 0.3rem;
+      padding: 0.25rem;
       border-radius: 10px;
       border: 1px solid var(--border);
-      margin-bottom: 1rem;
+      margin-bottom: 0.85rem;
     }
     .pane-tab-btn {
       flex: 1;
@@ -587,10 +740,11 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       border: none;
       background: transparent;
       color: var(--text-muted);
-      padding: 0.42rem 0.6rem;
-      font-size: 0.82rem;
+      padding: 0.36rem 0.45rem;
+      font-size: 0.76rem;
       font-weight: 600;
       border-radius: 7px;
+      white-space: nowrap;
     }
     .pane-tab-btn:hover {
       color: var(--text-main);
@@ -608,77 +762,157 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       display: none;
     }
 
-    /* LEFT PANE: ROADMAP & TOPIC CARDS */
+    /* LEFT PANE: COMPACT SCANNABLE TOPIC CHECKLIST */
     .priority-list {
       list-style: none;
       padding: 0;
-      margin: 0 0 0.9rem;
+      margin: 0 0 0.75rem;
       display: flex;
-      gap: 0.45rem;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 0.35rem;
     }
     .priority-item {
       background: var(--accent-soft);
       border: 1px solid var(--accent);
       border-radius: 8px;
-      padding: 0.3rem 0.6rem;
-      font-size: 0.8rem;
+      padding: 0.32rem 0.55rem;
+      font-size: 0.79rem;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 0.35rem;
       cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    .priority-item:hover {
+      filter: brightness(0.97);
     }
     .priority-rank {
       font-weight: 800;
       color: var(--accent-strong);
+      margin-right: 0.2rem;
     }
+    .priority-name {
+      font-weight: 600;
+      color: var(--text-main);
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .node-card {
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
       border-radius: 10px;
-      padding: 0.85rem 0.95rem;
-      margin-bottom: 0.75rem;
+      padding: 0.65rem 0.75rem;
+      margin-bottom: 0.55rem;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .node-card:hover {
       border-color: var(--accent);
     }
-    .node-card.active-selected-card, .node-card.highlight-flash {
+    .node-card.active-selected-card {
       border-color: var(--accent);
+      background: var(--bg-pane);
       box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .topic-primary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.45rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .topic-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+    .topic-status-icon {
+      font-size: 0.92rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .topic-canonical-name {
+      font-size: 0.85rem;
+      line-height: 1.3;
+      color: var(--text-main);
+    }
+    .topic-card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      margin-top: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .topic-card-details {
+      flex: 1;
+      min-width: 120px;
+    }
+    .topic-card-details summary {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .topic-card-details summary:hover {
+      color: var(--accent);
+    }
+    .topic-details-body {
+      margin-top: 0.45rem;
+      padding-top: 0.45rem;
+      border-top: 1px dashed var(--border-strong);
+      font-size: 0.8rem;
+    }
+    .topic-tech-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
     }
     .node-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 0.5rem;
-      margin-bottom: 0.4rem;
-      font-size: 0.95rem;
+      margin-bottom: 0.35rem;
+      font-size: 0.9rem;
       line-height: 1.35;
     }
     .node-meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.4rem;
+      gap: 0.35rem;
       align-items: center;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       color: var(--text-muted);
-      margin-bottom: 0.45rem;
+      margin-top: 0.25rem;
+    }
+    .node-meta:empty {
+      display: none;
     }
     .node-desc {
-      margin: 0.35rem 0 0.6rem;
-      font-size: 0.88rem;
+      margin: 0.3rem 0 0.5rem;
+      font-size: 0.83rem;
       color: var(--text-secondary);
-      line-height: 1.55;
+      line-height: 1.5;
     }
     .level-badge {
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      padding: 0.2rem 0.5rem;
+      letter-spacing: 0.02em;
+      padding: 0.16rem 0.45rem;
       border-radius: 6px;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .level-unverified { background: var(--border); color: var(--text-secondary); }
     .level-awareness { background: #dbeafe; color: #1e40af; }
@@ -691,8 +925,8 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     [data-theme="dark"] .level-mastery { background: #854d0e; color: #fef08a; }
 
     .flag-badge {
-      font-size: 0.72rem;
-      padding: 0.16rem 0.48rem;
+      font-size: 0.7rem;
+      padding: 0.14rem 0.45rem;
       border-radius: 6px;
       font-weight: 600;
     }
@@ -707,38 +941,110 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       color: var(--warn);
     }
     .prereq-list {
-      font-size: 0.8rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
-      margin-bottom: 0.45rem;
+      margin-bottom: 0.4rem;
     }
     .criterion-box {
       border-top: 1px dashed var(--border-strong);
-      padding-top: 0.55rem;
-      margin-top: 0.55rem;
-      font-size: 0.83rem;
+      padding-top: 0.45rem;
+      margin-top: 0.45rem;
+      font-size: 0.79rem;
     }
     .criterion-stmt {
       color: var(--text-secondary);
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.3rem;
     }
     .subchecks-list {
       color: var(--text-muted);
-      font-size: 0.78rem;
-      margin: 0.3rem 0 0.6rem;
+      font-size: 0.75rem;
+      margin: 0.25rem 0;
     }
 
-    /* CENTER PANE: TUTOR, COLLAPSIBLE DIAGRAM & COMPOSER */
+    /* CENTER PANE: CLEAN ACTIVE TOPIC CARD, RUBRIC DRAWER & TUTOR */
+    .active-focus-card {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 0.9rem 1.05rem;
+      margin-bottom: 0.8rem;
+    }
+    .active-focus-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.6rem;
+      margin-bottom: 0.35rem;
+    }
+    .active-topic-eyebrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-strong);
+      display: block;
+    }
+    [data-theme="dark"] .active-topic-eyebrow {
+      color: var(--accent);
+    }
+    .active-topic-title {
+      margin: 0.1rem 0 0;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--text-main);
+      text-transform: none;
+      letter-spacing: -0.01em;
+    }
+    .focus-tech-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .rubric-drawer {
+      margin-top: 0.65rem;
+      background: var(--bg-pane);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0.45rem 0.75rem;
+    }
+    .rubric-drawer summary {
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+    .rubric-checklist {
+      list-style: none;
+      padding: 0;
+      margin: 0.5rem 0 0.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 0.84rem;
+    }
+    .rubric-check-item {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      color: var(--text-main);
+    }
+
     .collapsible-drawer {
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
       border-radius: 10px;
-      margin-bottom: 0.85rem;
+      margin-bottom: 0.75rem;
       overflow: hidden;
     }
     .collapsible-drawer summary {
       cursor: pointer;
-      padding: 0.65rem 0.95rem;
-      font-size: 0.88rem;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
       display: flex;
       align-items: center;
@@ -750,65 +1056,58 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       background: var(--bg-card-hover);
     }
     .collapsible-drawer-body {
-      padding: 0.75rem 0.95rem 0.95rem;
+      padding: 0.7rem 0.85rem 0.85rem;
       border-top: 1px solid var(--border);
     }
     .diagram-box {
       background: var(--bg-card);
       border: 1px solid var(--purple);
       border-radius: 10px;
-      padding: 0.85rem;
+      padding: 0.8rem;
     }
     .diagram-steps {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 0.55rem;
-      margin-top: 0.65rem;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.5rem;
+      margin-top: 0.5rem;
     }
     .diagram-step-card {
       background: var(--purple-soft);
       border: 1px solid var(--purple);
       border-radius: 8px;
-      padding: 0.6rem 0.7rem;
-      font-size: 0.83rem;
+      padding: 0.55rem 0.65rem;
+      font-size: 0.82rem;
       line-height: 1.45;
     }
 
-    .active-focus-card {
-      background: var(--accent-soft);
-      border: 1px solid var(--accent);
-      border-radius: 10px;
-      padding: 0.85rem 1rem;
-      margin-bottom: 0.85rem;
-    }
     .dialogue-stream {
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
       border-radius: 12px;
-      padding: 1rem;
-      min-height: 290px;
-      max-height: 440px;
+      padding: 0.95rem;
+      min-height: 280px;
+      max-height: 430px;
       overflow-y: auto;
-      margin-bottom: 0.9rem;
+      margin-bottom: 0.8rem;
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
+      gap: 0.8rem;
     }
     .turn-bubble {
-      padding: 0.85rem 1rem;
+      padding: 0.8rem 0.95rem;
       border-radius: 12px;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       line-height: 1.6;
       box-shadow: var(--shadow-sm);
     }
     .turn-bubble p {
-      margin: 0.45rem 0;
+      margin: 0.4rem 0;
     }
     .turn-learner {
       background: var(--accent);
       color: #ffffff;
       align-self: flex-end;
-      max-width: 88%;
+      max-width: 86%;
       border-bottom-right-radius: 4px;
     }
     .turn-tutor {
@@ -819,12 +1118,32 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       max-width: 94%;
       border-bottom-left-radius: 4px;
     }
+    .tutor-turn-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      margin-bottom: 0.25rem;
+    }
+    .tutor-coach-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-strong);
+    }
+    [data-theme="dark"] .tutor-coach-badge {
+      color: var(--accent);
+    }
+    .turn-meta-subtle {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
     .citation-pill {
       display: inline-flex;
       align-items: center;
-      margin: 0.35rem 0.35rem 0 0;
-      padding: 0.25rem 0.6rem;
-      font-size: 0.8rem;
+      margin: 0.3rem 0.35rem 0 0;
+      padding: 0.22rem 0.55rem;
+      font-size: 0.78rem;
       font-weight: 600;
       border-radius: 6px;
       background: var(--accent-soft);
@@ -843,12 +1162,12 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
       border-radius: 12px;
-      padding: 0.95rem;
+      padding: 0.9rem;
     }
     .composer-box textarea {
       width: 100%;
-      min-height: 88px;
-      margin: 0.5rem 0 0.65rem;
+      min-height: 86px;
+      margin: 0 0 0.65rem;
       font-size: 0.95rem;
       line-height: 1.5;
       resize: vertical;
@@ -857,20 +1176,20 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       display: flex;
       flex-wrap: wrap;
       gap: 0.45rem;
-      margin-bottom: 0.55rem;
+      margin-bottom: 0.5rem;
       align-items: center;
     }
 
-    /* RIGHT PANE: READER & SOURCE FILTER BAR */
+    /* RIGHT PANE: CLEAN GROUNDED REFERENCE READER (65ch reading width) */
     .source-filter-bar {
       display: flex;
-      gap: 0.4rem;
+      gap: 0.35rem;
       flex-wrap: wrap;
-      margin-bottom: 0.85rem;
+      margin-bottom: 0.8rem;
     }
     .source-filter-pill {
-      padding: 0.3rem 0.65rem;
-      font-size: 0.78rem;
+      padding: 0.28rem 0.65rem;
+      font-size: 0.77rem;
       border-radius: 999px;
       background: var(--bg-card);
       color: var(--text-secondary);
@@ -885,8 +1204,8 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
       border-radius: 12px;
-      padding: 1rem 1.1rem;
-      margin-bottom: 0.9rem;
+      padding: 0.95rem 1.05rem;
+      margin-bottom: 0.85rem;
       transition: box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .source-chunk-card.active-anchor-highlight {
@@ -894,11 +1213,11 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
     .tier-badge {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
-      padding: 0.18rem 0.5rem;
+      padding: 0.16rem 0.48rem;
       border-radius: 6px;
-      margin-right: 0.4rem;
+      margin-right: 0.35rem;
       display: inline-block;
     }
     .tier-1 { background: #d1fae5; color: #065f46; }
@@ -911,8 +1230,9 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     [data-theme="dark"] .tier-4 { background: #78350f; color: #fde68a; }
 
     .chunk-section-title {
-      font-size: 0.88rem;
-      margin: 0.45rem 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin: 0.4rem 0;
       display: flex;
       justify-content: space-between;
       align-items: baseline;
@@ -922,52 +1242,49 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
     .direct-anchor-link {
       color: var(--accent);
       font-size: 0.78rem;
+      font-weight: 600;
       text-decoration: none;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
     .direct-anchor-link:hover {
       text-decoration: underline;
     }
     .chunk-authority {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
-      margin-bottom: 0.55rem;
+      margin-bottom: 0.5rem;
     }
     .chunk-content {
-      font-size: 0.96rem;
-      line-height: 1.7;
+      font-size: 0.95rem;
+      line-height: 1.72;
       color: var(--text-main);
       background: var(--bg-pane);
       border: 1px solid var(--border);
       padding: 0.85rem 1rem;
       border-radius: 8px;
-      margin-bottom: 0.6rem;
-      max-width: 70ch;
+      margin-bottom: 0.55rem;
+      max-width: 65ch;
     }
     .conflict-callout {
       background: var(--warn-soft);
       border-left: 4px solid var(--warn);
-      padding: 0.65rem 0.85rem;
+      padding: 0.6rem 0.8rem;
       border-radius: 6px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--text-main);
-      margin-bottom: 0.6rem;
+      margin-bottom: 0.55rem;
     }
     .audit-list, .saved-notes-list {
       list-style: none;
       padding: 0;
       margin: 0;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
     }
     .audit-list li, .saved-note-item {
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      padding: 0.7rem 0.85rem;
-      margin-bottom: 0.55rem;
+      padding: 0.65rem 0.8rem;
+      margin-bottom: 0.5rem;
       line-height: 1.5;
     }
     blockquote {
@@ -980,15 +1297,29 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
   </style>
 </head>
 <body>
-  <!-- TOP WORKSPACE HEADER -->
+  <!-- TOP WORKSPACE HEADER (OPTION A: COLLAPSIBLE SPLIT + VIEW TOGGLES) -->
   <header id="workspace-header" class="workspace-header" data-testid="workspace-header">
     <div class="header-left">
       <span class="brand-title"><span class="brand-dot"></span> Adaptive Mastery</span>
-      <label for="goal-selector" style="font-size:0.84rem; font-weight:600; color:var(--text-secondary);">Active Goal:</label>
+      <span class="layout-identity-pill" data-testid="layout-option-a-pill">Layout A · Collapsible Split</span>
+      <label for="goal-selector" style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Goal:</label>
       <select id="goal-selector" data-testid="goal-selector">
         ${goalOptionsHtml}
       </select>
     </div>
+
+    <div class="header-center-toggles">
+      <button type="button" id="btn-toggle-left-sidebar" class="btn-small btn-pane-toggle" data-testid="btn-toggle-left-sidebar" title="Show or hide the left study topics checklist">
+        ☰ Hide Topics
+      </button>
+      <button type="button" id="btn-toggle-rubric-drawer" class="btn-small btn-pane-toggle" data-testid="btn-toggle-rubric-drawer" title="Show or hide the active topic rubric checklist">
+        🎯 Rubric
+      </button>
+      <button type="button" id="btn-toggle-right-reader" class="btn-small btn-pane-toggle" data-testid="btn-toggle-right-reader" title="Show or hide the right reference reader">
+        📖 Hide Reader
+      </button>
+    </div>
+
     <div class="header-right">
       <span id="pill-session-budget" class="status-pill" data-testid="pill-session-budget">
         Session Budget: ${vm.activeGoal.plannedSessionMinutes}m
@@ -1033,16 +1364,16 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         <strong>Session Briefing:</strong>
         <span id="resume-briefing-text">${escapeHtml(vm.sessionResumeBriefing.summaryText)}</span>
       </div>
-      <span style="font-size:0.78rem; color:var(--text-muted);">Step 1: Pick a Topic on the left → Step 2: Explain in Tutor → Step 3: Verify with Sources</span>
+      <span style="font-size:0.76rem; color:var(--text-muted);">Tip: Use <strong>☰ Hide Topics</strong> anytime for a spacious 50/50 Tutor + Reader split.</span>
     </div>
   </div>
 
   <!-- 3-PANE WORKSPACE GRID -->
   <main class="three-pane-grid" data-testid="three-pane-grid">
-    <!-- LEFT PANE: LIVING SYLLABUS, CAPABILITY PATH, CONCEPT GRAPH & EVIDENCE VIEW -->
+    <!-- LEFT PANE (290px): COMPACT TOPIC CHECKLIST, CAPABILITIES, EVIDENCE & GOAL CREATOR -->
     <section id="pane-left-syllabus" class="pane" data-testid="pane-left-syllabus">
       <h2>
-        <span>1. Study Roadmap</span>
+        <span>Study Topics</span>
         <code id="route-version-badge">Route v${vm.syllabusRoute.routeVersion}</code>
       </h2>
 
@@ -1051,10 +1382,10 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           Topics (${vm.concepts.length})
         </button>
         <button type="button" class="pane-tab-btn" data-pane-group="left" data-target-panel="left-panel-capabilities">
-          Capabilities (${vm.capabilities.length})
+          Milestones (${vm.capabilities.length})
         </button>
         <button type="button" class="pane-tab-btn" data-pane-group="left" data-target-panel="left-panel-evidence">
-          Evidence (${vm.recentObservations.length})
+          Log (${vm.recentObservations.length})
         </button>
         <button type="button" class="pane-tab-btn" data-pane-group="left" data-target-panel="left-panel-newgoal">
           + Goal
@@ -1062,12 +1393,12 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       </nav>
 
       <div id="left-panel-roadmap" class="subtab-panel" data-pane-group="left">
-        <h3>Recommended Next Topics</h3>
+        <h3>Up Next (Recommended)</h3>
         <ul id="top-priorities-list" class="priority-list" data-testid="top-priorities-list">
           ${topPrioritiesHtml}
         </ul>
 
-        <h3>Concept Graph &amp; Mastery</h3>
+        <h3>Topic Checklist (${vm.concepts.length})</h3>
         <div id="concept-graph-list" data-testid="concept-graph-list">
           ${conceptsHtml}
         </div>
@@ -1081,7 +1412,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       </div>
 
       <div id="left-panel-evidence" class="subtab-panel tab-hidden" data-pane-group="left">
-        <h3>Evidence History ≠ Activity History (§27.1)</h3>
+        <h3>Verified Evidence Log</h3>
         <ul id="evidence-audit-list" class="audit-list" data-testid="evidence-audit-list">
           ${
             vm.recentObservations.length === 0
@@ -1103,7 +1434,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       </div>
 
       <div id="left-panel-newgoal" class="subtab-panel tab-hidden" data-pane-group="left">
-        <h3>Create New Learning Goal (§4 / §33 Templates)</h3>
+        <h3>Create New Learning Goal</h3>
         <form id="goal-interview-form" class="composer-box" data-testid="goal-interview-form">
           <label for="interview-template-id" style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:0.3rem;">Select Curriculum Template:</label>
           <select id="interview-template-id" data-testid="interview-template-id" style="width:100%; margin-bottom:0.55rem;">
@@ -1121,37 +1452,40 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       </div>
     </section>
 
-    <!-- CENTER PANE: LEARNING VIEW, INTERACTIVE 8-STEP PR DIAGRAM & SOCRATIC TUTOR -->
+    <!-- CENTER PANE: CLEAN ACTIVE FOCUS CARD, RUBRIC DRAWER, SOCRATIC STREAM & UNCLUTTERED COMPOSER -->
     <section id="pane-center-tutor" class="pane" data-testid="pane-center-tutor">
       <h2>
-        <span>2. Socratic Tutor &amp; Practice</span>
+        <span>Socratic Coach &amp; Practice</span>
         <span id="active-scope-badge" class="status-pill" data-testid="active-scope-badge">
-          Mode: Concept Practice
+          Concept Practice
         </span>
       </h2>
 
-      <!-- ACTIVITY MODE TOOLBAR -->
-      <div class="mode-toolbar">
-        <button type="button" id="btn-start-diagnostic" class="btn-small" data-testid="btn-start-diagnostic">
-          🩺 Baseline Diagnostic (No Hints)
-        </button>
-        <button type="button" id="btn-start-integration" class="btn-small" data-testid="btn-start-integration">
-          🧩 Integration Challenge
-        </button>
-        <button type="button" id="btn-launch-diagram" class="btn-small" data-testid="btn-launch-diagram">
-          📊 Toggle 8-Step PR Diagram
-        </button>
-      </div>
-
-      <!-- ACTIVE TARGET CRITERION HEADER -->
+      <!-- CLEAN ACTIVE TOPIC CARD + COLLAPSIBLE RUBRIC CHECKLIST DRAWER -->
       <div id="active-criterion-card" class="active-focus-card" data-testid="active-criterion-card">
-        <div class="node-header" style="margin-bottom:0.25rem;">
-          <span>Current Focus: <code id="target-concept-display">CON-BRANCH-ISOLATION</code> · <code id="target-criterion-display">CRIT-BRANCH-ISOLATION</code></span>
-          <span id="target-capability-display" class="status-pill">Concept Exercise</span>
+        <div class="active-focus-top">
+          <div>
+            <span class="active-topic-eyebrow">Current Focus Topic</span>
+            <h3 id="active-topic-title" class="active-topic-title">${escapeHtml(defaultConceptName)}</h3>
+          </div>
+          <div class="focus-tech-pills">
+            <span id="target-capability-display" class="status-pill">Concept Exercise</span>
+            <span class="sr-only">Focus IDs: <code id="target-concept-display">CON-BRANCH-ISOLATION</code> · <code id="target-criterion-display">CRIT-BRANCH-ISOLATION</code></span>
+          </div>
         </div>
-        <div id="integration-stage1-prompt" class="node-desc" style="margin:0;">
-          Explain how a feature branch isolates your work from <code>main</code>, or select any topic on the left to switch focus.
+        <div id="integration-stage1-prompt" class="node-desc" style="margin:0.2rem 0 0; font-size:0.92rem;">
+          Explain in your own words how a feature branch isolates your work from <code>main</code>, or click any topic on the left to switch focus.
         </div>
+
+        <details id="rubric-drawer" class="rubric-drawer" data-testid="rubric-drawer">
+          <summary>
+            <span>🎯 Key Points to Cover (Rubric Checklist)</span>
+            <span style="font-size:0.74rem; color:var(--text-muted);">Toggle</span>
+          </summary>
+          <ul id="active-rubric-checklist" class="rubric-checklist">
+            ${defaultRubricChecklistHtml}
+          </ul>
+        </details>
       </div>
 
       <!-- BORROWED 8-STEP INTERACTIVE PULL REQUEST LIFECYCLE DIAGRAM (A14 / 0.30) — COLLAPSIBLE -->
@@ -1181,19 +1515,84 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       <!-- SOCRATIC DIALOGUE STREAM -->
       <div id="socratic-dialogue-stream" class="dialogue-stream" data-testid="socratic-dialogue-stream">
         <div class="turn-bubble turn-tutor">
-          <strong>Socratic Tutor Ready:</strong> All guidance is grounded in your active Source Set (<code>${escapeHtml(
-            vm.sourceSetId
-          )}</code>). Click any citation chip in my replies to jump straight to that paragraph in the Reference Reader on the right.
+          <div class="tutor-turn-header">
+            <span class="tutor-coach-badge">Socratic Coach · Ready</span>
+            <span class="turn-meta-subtle">Grounded in ${escapeHtml(vm.sourceSetId)}</span>
+          </div>
+          <p style="margin:0;">Explain the active topic in your own words below. Click any citation pill in my replies to jump straight to the highlighted section in the Reference Reader.</p>
         </div>
       </div>
 
-      <!-- LEARNER COMPOSER & ESCAPE HATCH -->
+      <!-- UNCLUTTERED LEARNER COMPOSER -->
       <form id="tutor-composer" class="composer-box" data-testid="tutor-composer">
-        <details class="collapsible-drawer" style="margin-bottom:0.65rem;">
-          <summary style="padding:0.45rem 0.75rem; font-size:0.8rem;">
-            ⚡ Quick-Fill Sample Learner Responses (6 Test Presets)
+        <input type="hidden" id="input-concept-id" value="CON-BRANCH-ISOLATION" />
+        <input type="hidden" id="input-capability-id" value="" />
+        <input type="hidden" id="input-criterion-id" value="CRIT-BRANCH-ISOLATION" />
+        <input type="hidden" id="input-activity-id" value="" />
+
+        <textarea id="input-learner-utterance" data-testid="input-learner-utterance"
+          placeholder="Write your explanation in your own words, or type 'i have no idea' for a guided Socratic hint..."></textarea>
+
+        <div class="composer-actions" style="justify-content:space-between; margin-bottom:0.65rem;">
+          <div style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
+            <button type="submit" id="btn-submit-turn" class="btn-primary" data-testid="btn-submit-turn">
+              Submit Response →
+            </button>
+            <button type="button" id="btn-voice-dictate" class="btn-small" data-testid="btn-voice-dictate">
+              🎤 Voice Dictate
+            </button>
+          </div>
+          <button type="button" id="btn-direct-explanation" class="btn-warning btn-small" data-testid="btn-direct-explanation">
+            Switch to Direct Explanation (Marks Attempt Assisted — §3.2)
+          </button>
+        </div>
+
+        <!-- PROGRESSIVE DISCLOSURE DRAWER FOR PRACTICE MODES, CONFIDENCE & TEST PRESETS -->
+        <details class="collapsible-drawer" style="margin-bottom:0;">
+          <summary style="padding:0.45rem 0.75rem; font-size:0.79rem;">
+            <span>⚙️ Practice Mode, Confidence &amp; Test Presets</span>
+            <span style="font-size:0.72rem; color:var(--text-muted);">Expand options</span>
           </summary>
-          <div class="collapsible-drawer-body" style="padding:0.6rem 0.75rem;">
+          <div class="collapsible-drawer-body" style="padding:0.65rem 0.75rem;">
+            <div class="mode-toolbar" style="margin-bottom:0.6rem;">
+              <button type="button" id="btn-start-diagnostic" class="btn-small" data-testid="btn-start-diagnostic">
+                🩺 Baseline Diagnostic (No Hints)
+              </button>
+              <button type="button" id="btn-start-integration" class="btn-small" data-testid="btn-start-integration">
+                🧩 Integration Challenge
+              </button>
+              <button type="button" id="btn-launch-diagram" class="btn-small" data-testid="btn-launch-diagram">
+                📊 Toggle 8-Step PR Diagram
+              </button>
+            </div>
+
+            <div class="composer-actions" style="justify-content:space-between; margin-bottom:0.6rem;">
+              <div style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
+                <select id="input-confidence" data-testid="input-confidence" aria-label="Confidence level">
+                  <option value="medium">Confidence: Medium</option>
+                  <option value="low">Confidence: Low</option>
+                  <option value="high">Confidence: High</option>
+                </select>
+                <select id="input-modality" data-testid="input-modality" aria-label="Input modality">
+                  <option value="typed">Typed Text</option>
+                  <option value="voice_transcript">Voice (§15B)</option>
+                </select>
+              </div>
+              <div style="display:flex; gap:0.65rem; font-size:0.8rem; color:var(--text-secondary);">
+                <label style="display:flex; align-items:center; gap:0.25rem; cursor:pointer;">
+                  <input type="checkbox" id="input-is-mcq" data-testid="input-is-mcq" />
+                  MCQ Mode
+                </label>
+                <label style="display:flex; align-items:center; gap:0.25rem; cursor:pointer;">
+                  <input type="checkbox" id="input-is-delayed-recall" data-testid="input-is-delayed-recall" />
+                  Delayed Recall
+                </label>
+              </div>
+            </div>
+
+            <div style="font-size:0.75rem; font-weight:600; color:var(--text-muted); margin-bottom:0.35rem;">
+              ⚡ Quick-Fill Sample Learner Responses (6 Test Presets):
+            </div>
             <div class="preset-bar" style="margin-bottom:0;">
               <button type="button" class="btn-small btn-preset"
                 data-concept="CON-REBASE" data-criterion="CRIT-REBASE" data-capability="" data-mcq="true" data-confidence="low"
@@ -1228,58 +1627,14 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
             </div>
           </div>
         </details>
-
-        <input type="hidden" id="input-concept-id" value="CON-BRANCH-ISOLATION" />
-        <input type="hidden" id="input-capability-id" value="" />
-        <input type="hidden" id="input-criterion-id" value="CRIT-BRANCH-ISOLATION" />
-        <input type="hidden" id="input-activity-id" value="" />
-
-        <textarea id="input-learner-utterance" data-testid="input-learner-utterance"
-          placeholder="Write your explanation in your own words, or type 'i have no idea' for a guided Socratic hint..."></textarea>
-
-        <div class="composer-actions" style="justify-content:space-between;">
-          <div style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
-            <select id="input-confidence" data-testid="input-confidence" aria-label="Confidence level">
-              <option value="medium">Confidence: Medium</option>
-              <option value="low">Confidence: Low</option>
-              <option value="high">Confidence: High</option>
-            </select>
-            <select id="input-modality" data-testid="input-modality" aria-label="Input modality">
-              <option value="typed">Typed Text</option>
-              <option value="voice_transcript">Voice (§15B)</option>
-            </select>
-            <button type="button" id="btn-voice-dictate" class="btn-small" data-testid="btn-voice-dictate">
-              🎤 Voice Dictate
-            </button>
-          </div>
-          <div style="display:flex; gap:0.65rem; font-size:0.8rem; color:var(--text-secondary);">
-            <label style="display:flex; align-items:center; gap:0.25rem; cursor:pointer;">
-              <input type="checkbox" id="input-is-mcq" data-testid="input-is-mcq" />
-              MCQ Mode
-            </label>
-            <label style="display:flex; align-items:center; gap:0.25rem; cursor:pointer;">
-              <input type="checkbox" id="input-is-delayed-recall" data-testid="input-is-delayed-recall" />
-              Delayed Recall
-            </label>
-          </div>
-        </div>
-
-        <div class="composer-actions" style="margin-top:0.65rem; margin-bottom:0;">
-          <button type="submit" id="btn-submit-turn" class="btn-primary" data-testid="btn-submit-turn">
-            Submit Response →
-          </button>
-          <button type="button" id="btn-direct-explanation" class="btn-warning" data-testid="btn-direct-explanation">
-            Switch to Direct Explanation (Marks Attempt Assisted — §3.2)
-          </button>
-        </div>
       </form>
     </section>
 
     <!-- RIGHT PANE: GROUNDED SOURCE READER & PERSISTENT HIGHLIGHTS/NOTES -->
     <section id="pane-right-reader" class="pane" data-testid="pane-right-reader">
       <h2>
-        <span>3. Reference Reader</span>
-        <code>${escapeHtml(vm.sourceSetId)}</code>
+        <span>Reference Reader</span>
+        <code class="subtle-code">${escapeHtml(vm.sourceSetId)}</code>
       </h2>
 
       <nav class="pane-tabs" aria-label="Reference Reader sections">
@@ -1290,14 +1645,14 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           Notes (<span id="saved-notes-count">${vm.highlightsAndNotes.length}</span>)
         </button>
         <button type="button" class="pane-tab-btn" data-pane-group="right" data-target-panel="right-panel-upload">
-          + Add / Review Sources
+          + Add Sources
         </button>
       </nav>
 
       <!-- INLINE READER TEXT-SELECTION HIGHLIGHT / NOTE POPOVER (§25 / Slice 1B) -->
       <div id="reader-selection-popover" class="alert-banner resume-banner hidden" data-testid="reader-selection-popover">
         <div>
-          <strong>Selected Passage (§25):</strong>
+          <strong>Selected Passage:</strong>
           <span id="popover-selection-preview"></span>
         </div>
         <div class="composer-actions" style="margin:0;">
@@ -1320,7 +1675,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       </div>
 
       <div id="right-panel-notes" class="subtab-panel tab-hidden" data-pane-group="right">
-        <h3>Save Highlight or Tutor Note (§25)</h3>
+        <h3>Save Highlight or Tutor Note</h3>
         <form id="reader-note-form" class="composer-box" data-testid="reader-note-form" style="margin-bottom:1rem;">
           <div class="composer-actions">
             <select id="note-chunk-id" data-testid="note-chunk-id" style="flex:1;">
@@ -1328,7 +1683,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
                 .map(
                   (ch) =>
                     `<option value="${escapeHtml(ch.chunkId)}">${escapeHtml(
-                      ch.chunkId
+                      ch.sourceTitle
                     )} — ${escapeHtml(ch.sectionHeading)}</option>`
                 )
                 .join("")}
@@ -1357,7 +1712,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       </div>
 
       <div id="right-panel-upload" class="subtab-panel tab-hidden" data-pane-group="right">
-        <h3>Upload Reference Document (§18–21)</h3>
+        <h3>Upload Reference Document</h3>
         <form id="source-upload-form" class="composer-box" data-testid="source-upload-form" style="margin-bottom:1rem;">
           <input type="text" id="upload-source-title" data-testid="upload-source-title"
             style="width:100%; margin-bottom:0.45rem;" value="Q-SYS / Crestron Field Commissioning Notes" />
@@ -1382,7 +1737,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           </div>
         </form>
 
-        <h3>Tier 3 Candidate Sources Pending Approval (§19)</h3>
+        <h3>Candidate Sources Pending Approval</h3>
         <ul id="pending-sources-list" class="audit-list" data-testid="pending-sources-list">
           ${
             vm.pendingCandidateSources.length === 0
@@ -1429,6 +1784,38 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           .replace(/'/g, "&#39;");
       }
 
+      const LEVEL_NAMES = {
+        unverified: "Unverified",
+        awareness: "Awareness",
+        working_knowledge: "Working Knowledge",
+        proficiency: "Proficiency",
+        mastery: "Mastery",
+      };
+
+      const STAGE_NAMES = {
+        guided_probe: "Guided Probe",
+        prerequisite_decomposition: "Prerequisite Check",
+        counterexample_challenge: "Counterexample Prompt",
+        direct_explanation: "Direct Explanation",
+        mastery_confirmation: "Mastery Verified",
+      };
+
+      function formatLevel(lvl) {
+        return LEVEL_NAMES[lvl] || String(lvl || "unverified").replace(/_/g, " ");
+      }
+
+      function formatSubcheck(sc) {
+        const s = String(sc || "").replace(/_/g, " ").trim();
+        return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+      }
+
+      function computeStatusIcon(level, anomaly, isPriority) {
+        if (anomaly) return "⚠️";
+        if (level === "working_knowledge" || level === "proficiency" || level === "mastery") return "✅";
+        if (isPriority) return "🔵";
+        return "⚪";
+      }
+
       async function postJson(url, payload) {
         const res = await fetch(url, {
           method: "POST",
@@ -1439,6 +1826,38 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           throw new Error("HTTP " + res.status);
         }
         return res.json();
+      }
+
+      // OPTION A: Top Header Collapse Toggles (Left Sidebar, Right Reader, Rubric Drawer)
+      const btnToggleLeft = document.getElementById("btn-toggle-left-sidebar");
+      const btnToggleRight = document.getElementById("btn-toggle-right-reader");
+      const btnToggleRubric = document.getElementById("btn-toggle-rubric-drawer");
+
+      if (btnToggleLeft) {
+        btnToggleLeft.addEventListener("click", () => {
+          const collapsed = document.body.classList.toggle("left-collapsed");
+          btnToggleLeft.textContent = collapsed ? "☰ Show Topics" : "☰ Hide Topics";
+          btnToggleLeft.classList.toggle("active-pane-toggle", collapsed);
+        });
+      }
+
+      if (btnToggleRight) {
+        btnToggleRight.addEventListener("click", () => {
+          const collapsed = document.body.classList.toggle("right-collapsed");
+          btnToggleRight.textContent = collapsed ? "📖 Show Reader" : "📖 Hide Reader";
+          btnToggleRight.classList.toggle("active-pane-toggle", collapsed);
+        });
+      }
+
+      if (btnToggleRubric) {
+        btnToggleRubric.addEventListener("click", () => {
+          const drawer = document.getElementById("rubric-drawer");
+          if (drawer) {
+            drawer.open = !drawer.open;
+            btnToggleRubric.classList.toggle("active-pane-toggle", drawer.open);
+            drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
       }
 
       function activatePaneTab(group, targetPanelId) {
@@ -1483,6 +1902,13 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       });
 
       function scrollToSourceChunk(chunkId) {
+        if (document.body.classList.contains("right-collapsed")) {
+          document.body.classList.remove("right-collapsed");
+          if (btnToggleRight) {
+            btnToggleRight.textContent = "📖 Hide Reader";
+            btnToggleRight.classList.remove("active-pane-toggle");
+          }
+        }
         activatePaneTab("right", "right-panel-sources");
         document.querySelectorAll(".source-filter-pill").forEach((p, idx) => {
           p.classList.toggle("active", idx === 0);
@@ -1498,9 +1924,59 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         }
       }
 
-      function renderFromWorkspace(vm) {
+      function selectTopicInTutor(cid, capId, critId, subcheckResults) {
+        const conceptObj = currentVm && currentVm.concepts
+          ? currentVm.concepts.find((c) => c.id === cid)
+          : null;
+        const resolvedCritId = critId || (conceptObj && conceptObj.criterion ? conceptObj.criterion.id : "CRIT-BRANCH-ISOLATION");
+
+        document.getElementById("input-concept-id").value = cid;
+        document.getElementById("input-capability-id").value = capId || "";
+        document.getElementById("input-criterion-id").value = resolvedCritId;
+        document.getElementById("target-concept-display").textContent = cid;
+        document.getElementById("target-criterion-display").textContent = resolvedCritId;
+        document.getElementById("target-capability-display").textContent = capId
+          ? "Milestone: " + capId
+          : "Concept Exercise";
+
+        if (conceptObj) {
+          const titleEl = document.getElementById("active-topic-title");
+          if (titleEl) titleEl.textContent = conceptObj.canonicalName;
+          const promptEl = document.getElementById("integration-stage1-prompt");
+          if (promptEl && !capId) {
+            promptEl.textContent = conceptObj.criterion
+              ? conceptObj.criterion.criterionStatement
+              : conceptObj.description;
+          }
+          const checklistEl = document.getElementById("active-rubric-checklist");
+          if (checklistEl && conceptObj.criterion && conceptObj.criterion.binarySubchecks) {
+            checklistEl.innerHTML = conceptObj.criterion.binarySubchecks
+              .map((sc) => {
+                const passed = subcheckResults && subcheckResults[sc] === true;
+                return (
+                  '<li class="rubric-check-item" data-subcheck="' +
+                  esc(sc) +
+                  '"><span class="rubric-check-icon">' +
+                  (passed ? "✅" : "⬜") +
+                  "</span><span>" +
+                  esc(formatSubcheck(sc)) +
+                  '</span><code class="sr-only">' +
+                  esc(sc) +
+                  "</code></li>"
+                );
+              })
+              .join("");
+          }
+        }
+
+        document.querySelectorAll(".concept-card").forEach((card) => {
+          card.classList.toggle("active-selected-card", card.getAttribute("data-concept-id") === cid);
+        });
+      }
+
+      function renderFromWorkspace(vm, latestSubcheckResults) {
         currentVm = vm;
-        document.getElementById("route-version-badge").textContent = "v" + vm.syllabusRoute.routeVersion;
+        document.getElementById("route-version-badge").textContent = "Route v" + vm.syllabusRoute.routeVersion;
         document.getElementById("pill-session-budget").textContent =
           "Session Budget: " + vm.activeGoal.plannedSessionMinutes + "m";
         const retPill = document.getElementById("pill-retention-due");
@@ -1537,6 +2013,11 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           driftEl.classList.add("hidden");
         }
 
+        const nameById = {};
+        vm.concepts.forEach((c) => {
+          nameById[c.id] = c.canonicalName;
+        });
+
         const prioList = document.getElementById("top-priorities-list");
         prioList.innerHTML = vm.syllabusRoute.topPriorities
           .map(
@@ -1545,17 +2026,30 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
               esc(cid) +
               '"><span class="priority-rank">#' +
               (idx + 1) +
-              "</span><code>" +
+              '</span><span class="priority-name">' +
+              esc(nameById[cid] || cid) +
+              '</span><code class="subtle-code">' +
               esc(cid) +
               "</code></li>"
           )
           .join("");
+        bindPriorityClicks();
 
         vm.concepts.forEach((con) => {
+          const isPrio = vm.syllabusRoute.topPriorities.indexOf(con.id) !== -1;
+          const iconEl = document.getElementById("status-icon-" + con.id);
+          if (iconEl) {
+            iconEl.textContent = computeStatusIcon(
+              con.competencyState.currentLevel,
+              con.competencyState.prerequisiteAnomalyFlag,
+              isPrio
+            );
+          }
           const badge = document.querySelector('[data-testid="level-' + con.id + '"]');
           if (badge) {
-            badge.textContent = con.competencyState.currentLevel;
+            badge.textContent = formatLevel(con.competencyState.currentLevel);
             badge.className = "level-badge level-" + con.competencyState.currentLevel;
+            badge.setAttribute("data-level", con.competencyState.currentLevel);
           }
           const card = document.getElementById("concept-card-" + con.id);
           if (card) {
@@ -1574,6 +2068,13 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
             }
           }
         });
+
+        if (latestSubcheckResults) {
+          const activeCid = document.getElementById("input-concept-id").value;
+          const activeCapId = document.getElementById("input-capability-id").value;
+          const activeCritId = document.getElementById("input-criterion-id").value;
+          selectTopicInTutor(activeCid, activeCapId, activeCritId, latestSubcheckResults);
+        }
 
         const obsList = document.getElementById("evidence-audit-list");
         obsList.innerHTML = vm.recentObservations
@@ -1619,7 +2120,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         const stream = document.getElementById("socratic-dialogue-stream");
         const learnerDiv = document.createElement("div");
         learnerDiv.className = "turn-bubble turn-learner";
-        learnerDiv.innerHTML = "<strong>Learner:</strong> " + esc(utterance);
+        learnerDiv.innerHTML = "<strong>You:</strong> " + esc(utterance);
         stream.appendChild(learnerDiv);
 
         const tutorDiv = document.createElement("div");
@@ -1631,27 +2132,30 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
               esc(c.directUrlWithAnchor) +
               '" class="citation-pill" data-chunk-id="' +
               esc(c.chunkId) +
-              '">[' +
+              '">📖 ' +
               esc(c.sourceTitle) +
               " — " +
               esc(c.sectionHeading) +
-              "]</a>"
+              "</a>"
           )
           .join("");
         const conflictHtml = turnResult.tutorTurn.surfacedConflictNote
           ? '<div class="conflict-callout">' + esc(turnResult.tutorTurn.surfacedConflictNote) + "</div>"
           : "";
 
+        const friendlyStage = STAGE_NAMES[turnResult.tutorTurn.socraticStage] || turnResult.tutorTurn.socraticStage;
+        const friendlyLevel = formatLevel(turnResult.competencyState.currentLevel);
+
         tutorDiv.innerHTML =
-          "<div><strong>Socratic Tutor (" +
-          esc(turnResult.tutorTurn.socraticStage) +
-          " · status=" +
+          '<div class="tutor-turn-header"><span class="tutor-coach-badge">Socratic Coach · ' +
+          esc(friendlyStage) +
+          '</span><span class="turn-meta-subtle">Level: ' +
+          esc(friendlyLevel) +
+          " (" +
           esc(turnResult.evaluation.observationStatus) +
-          " · assistance=" +
+          " · " +
           esc(turnResult.effectiveAssistanceLevel) +
-          " · newLevel=" +
-          esc(turnResult.competencyState.currentLevel) +
-          "):</strong></div>" +
+          ")</span></div>" +
           "<p>" +
           esc(turnResult.tutorTurn.tutorMessage) +
           "</p>" +
@@ -1670,19 +2174,30 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         });
       }
 
+      function bindPriorityClicks() {
+        document.querySelectorAll(".priority-item").forEach((item) => {
+          item.addEventListener("click", () => {
+            const cid = item.getAttribute("data-concept-id");
+            if (cid) selectTopicInTutor(cid, "", "");
+          });
+        });
+      }
+      bindPriorityClicks();
+
+      document.querySelectorAll(".topic-primary-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          const cid = row.getAttribute("data-select-concept") || "CON-BRANCH-ISOLATION";
+          const critId = row.getAttribute("data-select-criterion") || "";
+          selectTopicInTutor(cid, "", critId);
+        });
+      });
+
       document.querySelectorAll(".btn-select-target").forEach((btn) => {
         btn.addEventListener("click", () => {
           const cid = btn.getAttribute("data-concept-id") || "CON-BRANCH-ISOLATION";
           const capId = btn.getAttribute("data-capability-id") || "";
           const critId = btn.getAttribute("data-criterion-id") || "CRIT-BRANCH-ISOLATION";
-          document.getElementById("input-concept-id").value = cid;
-          document.getElementById("input-capability-id").value = capId;
-          document.getElementById("input-criterion-id").value = critId;
-          document.getElementById("target-concept-display").textContent = cid;
-          document.getElementById("target-criterion-display").textContent = critId;
-          document.getElementById("target-capability-display").textContent = capId
-            ? "Capability: " + capId
-            : "Capability: None (Concept Exercise)";
+          selectTopicInTutor(cid, capId, critId);
         });
       });
 
@@ -1691,17 +2206,10 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           const cid = btn.getAttribute("data-concept");
           const critId = btn.getAttribute("data-criterion");
           const capId = btn.getAttribute("data-capability") || "";
-          document.getElementById("input-concept-id").value = cid;
-          document.getElementById("input-criterion-id").value = critId;
-          document.getElementById("input-capability-id").value = capId;
+          selectTopicInTutor(cid, capId, critId);
           document.getElementById("input-learner-utterance").value = btn.getAttribute("data-utterance");
           document.getElementById("input-is-mcq").checked = btn.getAttribute("data-mcq") === "true";
           document.getElementById("input-confidence").value = btn.getAttribute("data-confidence") || "medium";
-          document.getElementById("target-concept-display").textContent = cid;
-          document.getElementById("target-criterion-display").textContent = critId;
-          document.getElementById("target-capability-display").textContent = capId
-            ? "Capability: " + capId
-            : "Capability: None (Concept Exercise)";
         });
       });
 
@@ -1722,7 +2230,10 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           requestDirectExplanationEscalation: false,
         });
         appendTurnToDialogue(utterance, data.turnResult);
-        renderFromWorkspace(data.workspace);
+        renderFromWorkspace(
+          data.workspace,
+          data.turnResult && data.turnResult.evaluation ? data.turnResult.evaluation.subcheckResults : null
+        );
       });
 
       document.getElementById("btn-direct-explanation").addEventListener("click", async () => {
@@ -1750,7 +2261,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         });
         document.getElementById("input-activity-id").value = data.activity.activityEventId;
         document.getElementById("active-scope-badge").textContent =
-          "Scope: diagnostic (Instant Feedback SUPPRESSED — A5/0.10)";
+          "Diagnostic Mode (No Instant Hints)";
         renderFromWorkspace(data.workspace);
       });
 
@@ -1762,11 +2273,9 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           targetCriterionIds: ["CRIT-CAP-REMOTE-PR"],
         });
         document.getElementById("input-activity-id").value = data.activity.activityEventId;
-        document.getElementById("input-concept-id").value = "CON-REMOTE-FORK";
-        document.getElementById("input-capability-id").value = "CAP-REMOTE-PR";
-        document.getElementById("input-criterion-id").value = "CRIT-CAP-REMOTE-PR";
+        selectTopicInTutor("CON-REMOTE-FORK", "CAP-REMOTE-PR", "CRIT-CAP-REMOTE-PR");
         document.getElementById("active-scope-badge").textContent =
-          "Scope: integration_challenge (Stage 1 Anti-Cueing — C4/0.47)";
+          "Integration Challenge";
         if (data.integrationChallenge) {
           document.getElementById("integration-stage1-prompt").textContent =
             data.integrationChallenge.scenarioPrompt;
@@ -1785,7 +2294,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           targetCriterionIds: ["CRIT-PULL-REQUESTS"],
         });
         document.getElementById("active-scope-badge").textContent =
-          "Scope: interactive_diagram (Activity Only — A14/0.30)";
+          "Interactive Walkthrough (Activity Only)";
         renderFromWorkspace(data.workspace);
       });
 
@@ -1868,7 +2377,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           activePopoverChunkId = card.getAttribute("data-chunk-id");
           activePopoverSelection = sel;
           document.getElementById("popover-selection-preview").textContent =
-            ' "' + sel.slice(0, 80) + '" (' + activePopoverChunkId + ")";
+            ' "' + sel.slice(0, 80) + '"';
           popover.classList.remove("hidden");
         }
       });
@@ -1886,6 +2395,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       });
 
       document.getElementById("btn-popover-tutor-note").addEventListener("click", () => {
+        activatePaneTab("right", "right-panel-notes");
         document.getElementById("note-chunk-id").value = activePopoverChunkId;
         document.getElementById("note-selection-text").value = activePopoverSelection;
         document.getElementById("note-type").value = "tutor_note";
