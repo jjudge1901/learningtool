@@ -567,9 +567,81 @@ export class GeminiLLMProvider implements LLMProvider {
       }
 
       const parsed = JSON.parse(rawText) as Omit<SynthesizedGoalCurriculum, "synthesisSource">;
-      if (!Array.isArray(parsed.concepts) || parsed.concepts.length === 0) {
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.concepts) || parsed.concepts.length === 0) {
         throw new Error("Gemini synthesis returned zero concepts.");
       }
+
+      const validLevels = new Set(["awareness", "working_knowledge", "proficiency", "mastery"]);
+      const sanitizedConcepts = parsed.concepts
+        .filter((c) => c && typeof c.id === "string" && c.id.trim().length > 0 && typeof c.title === "string")
+        .map((c, idx) => ({
+          id: c.id.trim(),
+          slug: typeof c.slug === "string" && c.slug.trim() ? c.slug.trim() : `concept_${idx + 1}`,
+          title: c.title.trim(),
+          description: typeof c.description === "string" ? c.description : c.title.trim(),
+          domain: typeof c.domain === "string" && c.domain.trim() ? c.domain.trim() : parsed.domain || "custom",
+          targetLevel: (validLevels.has(c.targetLevel) ? c.targetLevel : "working_knowledge") as
+            | "awareness"
+            | "working_knowledge"
+            | "proficiency"
+            | "mastery",
+          criterionId:
+            typeof c.criterionId === "string" && c.criterionId.trim()
+              ? c.criterionId.trim()
+              : `CRIT-${c.id.trim()}`,
+          observableRubric:
+            typeof c.observableRubric === "string" && c.observableRubric.trim()
+              ? c.observableRubric.trim()
+              : `Explain and apply ${c.title.trim()} accurately unaided.`,
+          binarySubchecks:
+            Array.isArray(c.binarySubchecks) && c.binarySubchecks.length > 0
+              ? c.binarySubchecks.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+              : [`explains_${idx + 1}_core_mechanism`],
+        }));
+
+      if (sanitizedConcepts.length === 0) {
+        throw new Error("Gemini synthesis returned no valid concept definitions.");
+      }
+
+      const sanitizedCapabilities = (Array.isArray(parsed.capabilities) ? parsed.capabilities : [])
+        .filter((cap) => cap && typeof cap.id === "string" && cap.id.trim().length > 0 && typeof cap.title === "string")
+        .map((cap, idx) => ({
+          id: cap.id.trim(),
+          title: cap.title.trim(),
+          actionDescription:
+            typeof cap.actionDescription === "string" ? cap.actionDescription : cap.title.trim(),
+          sequenceOrder: typeof cap.sequenceOrder === "number" ? cap.sequenceOrder : idx + 1,
+          blockingConceptIds: Array.isArray(cap.blockingConceptIds)
+            ? cap.blockingConceptIds.filter((cid): cid is string => typeof cid === "string")
+            : [],
+          criterionId:
+            typeof cap.criterionId === "string" && cap.criterionId.trim()
+              ? cap.criterionId.trim()
+              : `CRIT-${cap.id.trim()}`,
+          observableRubric:
+            typeof cap.observableRubric === "string" && cap.observableRubric.trim()
+              ? cap.observableRubric.trim()
+              : `Demonstrate ${cap.title.trim()} unaided.`,
+          binarySubchecks:
+            Array.isArray(cap.binarySubchecks) && cap.binarySubchecks.length > 0
+              ? cap.binarySubchecks.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+              : [`completes_cap_${idx + 1}`],
+        }));
+
+      const sanitizeEdgeList = (raw: unknown) =>
+        (Array.isArray(raw) ? raw : [])
+          .filter(
+            (e): e is Record<string, unknown> =>
+              Boolean(e && typeof e === "object" && typeof (e as Record<string, unknown>).parentId === "string" && typeof (e as Record<string, unknown>).prerequisiteId === "string")
+          )
+          .map((e) => ({
+            parentId: String(e.parentId).trim(),
+            prerequisiteId: String(e.prerequisiteId).trim(),
+            isBlocking: e.isBlocking !== false,
+            requiredLevel: (validLevels.has(String(e.requiredLevel))
+              ? String(e.requiredLevel)
+              : "working_knowledge") as "awareness" | "working_knowledge" | "proficiency" | "mastery",
+          }));
 
       return {
         title: parsed.title || input.topic,
@@ -579,10 +651,10 @@ export class GeminiLLMProvider implements LLMProvider {
           `Demonstrate unaided mastery of ${input.topic}.`,
         domain: parsed.domain || "custom",
         synthesisSource: "gemini_live",
-        concepts: parsed.concepts,
-        conceptEdges: Array.isArray(parsed.conceptEdges) ? parsed.conceptEdges : [],
-        capabilities: Array.isArray(parsed.capabilities) ? parsed.capabilities : [],
-        capabilityEdges: Array.isArray(parsed.capabilityEdges) ? parsed.capabilityEdges : [],
+        concepts: sanitizedConcepts,
+        conceptEdges: sanitizeEdgeList(parsed.conceptEdges),
+        capabilities: sanitizedCapabilities,
+        capabilityEdges: sanitizeEdgeList(parsed.capabilityEdges),
       };
     } catch (err) {
       if (this.fallbackToDeterministic) {

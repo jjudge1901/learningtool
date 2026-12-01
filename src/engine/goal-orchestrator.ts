@@ -387,18 +387,45 @@ export class GoalOrchestrator {
     });
 
     // Sanitize edges BEFORE detectCycles (`Slice 2A` Pass 5 mitigation):
-    // strip self-loops, unknown node IDs, and duplicates deterministically.
+    // strip self-loops, unknown node IDs, duplicates, and cycle-forming back-edges deterministically.
+    const existingConceptEdges = (
+      this.store.db
+        .prepare(
+          `SELECT parent_concept_id AS parentId,
+                  prerequisite_concept_id AS prerequisiteId,
+                  is_blocking AS isBlocking,
+                  default_required_level AS requiredLevel
+             FROM concept_dependencies`
+        )
+        .all() as Array<{
+        parentId: string;
+        prerequisiteId: string;
+        isBlocking: number;
+        requiredLevel: Exclude<CompetencyLevel, "unverified">;
+      }>
+    ).map((e) => ({
+      parentId: e.parentId,
+      prerequisiteId: e.prerequisiteId,
+      isBlocking: Boolean(e.isBlocking),
+      requiredLevel: e.requiredLevel,
+    }));
+
     const validConceptIds = new Set<string>([
       ...existingConceptCatalog.map((c) => c.id),
       ...synthesized.concepts.map((c) => c.id),
     ]);
-    const conceptEdgeSan = sanitizeDependencyEdges(synthesized.conceptEdges, validConceptIds);
+    const conceptEdgeSan = sanitizeDependencyEdges(
+      synthesized.conceptEdges,
+      validConceptIds,
+      existingConceptEdges
+    );
 
     const validCapabilityIds = new Set<string>(synthesized.capabilities.map((c) => c.id));
     const capEdgeSan = sanitizeDependencyEdges(synthesized.capabilityEdges, validCapabilityIds);
 
     const sanitizedCapabilities: ProposedCapabilitySpec[] = synthesized.capabilities.map((cap) => {
-      const validBlocking = cap.blockingConceptIds.filter((cid) => validConceptIds.has(cid));
+      const rawBlocking = Array.isArray(cap.blockingConceptIds) ? cap.blockingConceptIds : [];
+      const validBlocking = rawBlocking.filter((cid) => validConceptIds.has(cid));
       return {
         ...cap,
         blockingConceptIds:

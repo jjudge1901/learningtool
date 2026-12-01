@@ -18,6 +18,7 @@ import {
   resolveWorkspacePage,
 } from "../src/app/workspace/[goalId]/page-controller.ts";
 import { extractTextFromPdfBuffer } from "../src/engine/source-pipeline.ts";
+import { GeminiLLMProvider } from "../src/lib/llm/gemini-provider.ts";
 import { handleWorkspaceHttpRequest } from "../src/server/app-server.ts";
 import { signHs256Jwt } from "../src/server/auth.ts";
 import { WorkspaceService } from "../src/server/workspace-service.ts";
@@ -359,5 +360,153 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       { authMode: "supabase_jwt", jwtSecret: "test-c16-secret" }
     );
     assert.equal(nullJwtRes.status, 401);
+  });
+
+  it("C17: malformed (missing blockingConceptIds) or 2-node cyclic Gemini synthesis output does not crash GoalOrchestrator", async () => {
+    // 1. Missing blockingConceptIds in capability
+    const malformedProvider = new GeminiLLMProvider({
+      apiKey: "fake-key",
+      fallbackToDeterministic: true,
+      fetchFn: async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        title: "Malformed Synthesis",
+                        outcomeStatement: "Test resilience",
+                        domain: "test",
+                        concepts: [
+                          {
+                            id: "CON-MAL-1",
+                            slug: "mal-1",
+                            title: "Concept 1",
+                            description: "Desc 1",
+                            domain: "test",
+                            targetLevel: "working_knowledge",
+                            criterionId: "CRIT-MAL-1",
+                            observableRubric: "Rubric 1",
+                            binarySubchecks: ["check_1"],
+                          },
+                        ],
+                        conceptEdges: [],
+                        capabilities: [
+                          {
+                            id: "CAP-MAL-1",
+                            title: "Cap 1",
+                            actionDescription: "Do 1",
+                            sequenceOrder: 1,
+                            criterionId: "CRIT-CAP-MAL-1",
+                            observableRubric: "Cap Rubric",
+                            binarySubchecks: ["cap_1"],
+                          },
+                        ],
+                        capabilityEdges: [],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        ),
+    });
+
+    const svc1 = new WorkspaceService(":memory:", malformedProvider);
+    const res1 = await svc1.createGoalWithSynthesis({
+      goalId: "GOAL-C17-MAL",
+      topic: "Malformed Synthesis Test",
+    });
+    assert.equal(res1.creationResult.goalId, "GOAL-C17-MAL");
+
+    // 2. 2-node concept cycle from Gemini
+    const cyclicProvider = new GeminiLLMProvider({
+      apiKey: "fake-key",
+      fallbackToDeterministic: true,
+      fetchFn: async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        title: "Cyclic Synthesis",
+                        outcomeStatement: "Test cycle breaking",
+                        domain: "test",
+                        concepts: [
+                          {
+                            id: "CON-CYC-A",
+                            slug: "cyc-a",
+                            title: "Cycle A",
+                            description: "Desc A",
+                            domain: "test",
+                            targetLevel: "working_knowledge",
+                            criterionId: "CRIT-CYC-A",
+                            observableRubric: "Rubric A",
+                            binarySubchecks: ["check_a"],
+                          },
+                          {
+                            id: "CON-CYC-B",
+                            slug: "cyc-b",
+                            title: "Cycle B",
+                            description: "Desc B",
+                            domain: "test",
+                            targetLevel: "working_knowledge",
+                            criterionId: "CRIT-CYC-B",
+                            observableRubric: "Rubric B",
+                            binarySubchecks: ["check_b"],
+                          },
+                        ],
+                        conceptEdges: [
+                          {
+                            parentId: "CON-CYC-A",
+                            prerequisiteId: "CON-CYC-B",
+                            isBlocking: true,
+                            requiredLevel: "working_knowledge",
+                          },
+                          {
+                            parentId: "CON-CYC-B",
+                            prerequisiteId: "CON-CYC-A",
+                            isBlocking: true,
+                            requiredLevel: "working_knowledge",
+                          },
+                        ],
+                        capabilities: [
+                          {
+                            id: "CAP-CYC-1",
+                            title: "Cycle Cap",
+                            actionDescription: "Do cycle",
+                            sequenceOrder: 1,
+                            blockingConceptIds: ["CON-CYC-A"],
+                            criterionId: "CRIT-CAP-CYC-1",
+                            observableRubric: "Cap Rubric",
+                            binarySubchecks: ["cap_cyc"],
+                          },
+                        ],
+                        capabilityEdges: [],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        ),
+    });
+
+    const svc2 = new WorkspaceService(":memory:", cyclicProvider);
+    const res2 = await svc2.createGoalWithSynthesis({
+      goalId: "GOAL-C17-CYC",
+      topic: "Cyclic Synthesis Test",
+    });
+    assert.equal(res2.creationResult.goalId, "GOAL-C17-CYC");
+    assert.ok(res2.creationResult.sanitizedDroppedEdgesCount >= 1);
   });
 });

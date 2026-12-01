@@ -56,14 +56,42 @@ export interface DependencyEdge {
  */
 export function sanitizeDependencyEdges(
   edges: DependencyEdge[],
-  validNodeIds: ReadonlySet<string>
+  validNodeIds: ReadonlySet<string>,
+  existingEdges: DependencyEdge[] = []
 ): { sanitized: DependencyEdge[]; droppedCount: number } {
   const seen = new Set<string>();
   const sanitized: DependencyEdge[] = [];
   let droppedCount = 0;
 
+  // Build adjacency map from existing edges + accepted edges so back-edges are dropped deterministically
+  const adj = new Map<string, Set<string>>();
+  for (const e of existingEdges) {
+    const set = adj.get(e.parentId) ?? new Set<string>();
+    set.add(e.prerequisiteId);
+    adj.set(e.parentId, set);
+  }
+
+  const canReach = (start: string, target: string): boolean => {
+    const visited = new Set<string>();
+    const stack = [start];
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (cur === target) return true;
+      if (visited.has(cur)) continue;
+      visited.add(cur);
+      const next = adj.get(cur);
+      if (next) {
+        for (const n of next) {
+          if (!visited.has(n)) stack.push(n);
+        }
+      }
+    }
+    return false;
+  };
+
   for (const edge of edges) {
     if (
+      !edge ||
       !edge.parentId ||
       !edge.prerequisiteId ||
       edge.parentId === edge.prerequisiteId ||
@@ -74,11 +102,14 @@ export function sanitizeDependencyEdges(
       continue;
     }
     const key = `${edge.parentId}=>${edge.prerequisiteId}`;
-    if (seen.has(key)) {
+    if (seen.has(key) || canReach(edge.prerequisiteId, edge.parentId)) {
       droppedCount++;
       continue;
     }
     seen.add(key);
+    const set = adj.get(edge.parentId) ?? new Set<string>();
+    set.add(edge.prerequisiteId);
+    adj.set(edge.parentId, set);
     sanitized.push(edge);
   }
 
