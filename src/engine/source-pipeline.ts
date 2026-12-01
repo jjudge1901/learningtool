@@ -935,8 +935,13 @@ export class SourceAcquisitionPipeline {
 
       const rawResults = (data.results ?? []).filter(
         (r): r is { title: string; url: string; content: string } =>
-          Boolean(r.url && r.title && r.content) &&
-          !r.url!.toLowerCase().includes("google.com/search")
+          typeof r?.url === "string" &&
+          typeof r?.title === "string" &&
+          typeof r?.content === "string" &&
+          r.url.trim().length > 0 &&
+          r.title.trim().length > 0 &&
+          r.content.trim().length > 0 &&
+          !r.url.toLowerCase().includes("google.com/search")
       );
 
       if (rawResults.length === 0) {
@@ -951,12 +956,16 @@ export class SourceAcquisitionPipeline {
 
       const ingested: IngestedSourceSummary[] = [];
       for (const item of rawResults) {
-        let publisher = "Web Reference";
+        let parsedUrl: URL;
         try {
-          publisher = new URL(item.url).hostname.replace(/^www\./, "");
+          parsedUrl = new URL(item.url.trim());
         } catch {
           continue;
         }
+        if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+          continue;
+        }
+        const publisher = parsedUrl.hostname.replace(/^www\./, "");
         const trustTier = classifyUrlTrustTier(item.url);
         const summary = this.ingestDirectUpload({
           userId: params.userId,

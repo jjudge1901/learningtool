@@ -646,4 +646,42 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       /at least one shared concept/i
     );
   });
+
+  it("C21: discoverPrimarySourcesWithTavily skips non-http(s) URLs per item without aborting valid results in the same batch", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const res = await svc.sourcePipeline.discoverPrimarySourcesWithTavily(
+      {
+        userId: svc.seeded.userId,
+        goalId: svc.seeded.goalId,
+        sourceSetId: svc.seeded.sourceSetId,
+        domainQuery: "rust ownership",
+        nowIso: "2026-11-30T00:00:00Z",
+      },
+      {
+        tavilyApiKey: "fake-tavily-key",
+        fetchFn: async () =>
+          new Response(
+            JSON.stringify({
+              results: [
+                {
+                  title: "Rust Book Ownership",
+                  url: "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+                  content: "# Ownership\nEach value in Rust has a single owner at any time.",
+                },
+                {
+                  title: "Bad FTP Result",
+                  url: "ftp://files.example.org/rust.txt",
+                  content: "Unsupported protocol should be skipped cleanly.",
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          ),
+      }
+    );
+
+    assert.equal(res.discoveryProvider, "tavily_live");
+    assert.equal(res.sources.length, 1);
+    assert.equal(res.sources[0].title, "Rust Book Ownership");
+  });
 });
