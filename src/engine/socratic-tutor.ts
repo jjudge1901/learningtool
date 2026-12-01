@@ -222,15 +222,23 @@ export class SocraticTutorEngine {
     effectiveAssistanceLevel: AssistanceLevel;
   }> {
     const actRow = this.store.db
-      .prepare(`SELECT current_assistance_level, source_set_id FROM activity_events WHERE id = ?`)
+      .prepare(
+        `SELECT user_id, current_assistance_level, source_set_id FROM activity_events WHERE id = ?`
+      )
       .get(params.activityEventId) as
       | {
+          user_id: string;
           current_assistance_level: AssistanceLevel;
           source_set_id: string;
         }
       | undefined;
     if (!actRow) {
       throw new Error(`Activity event not found: ${params.activityEventId}`);
+    }
+    if (actRow.user_id !== params.userId) {
+      throw new Error(
+        `Forbidden: activity event ${params.activityEventId} does not belong to user ${params.userId}.`
+      );
     }
 
     const critRow = this.store.db
@@ -285,9 +293,11 @@ export class SocraticTutorEngine {
            FROM source_chunks sc
            JOIN sources s ON s.id = sc.source_id
            JOIN source_set_members ssm ON ssm.source_id = s.id
-          WHERE ssm.source_set_id = ?`
+          WHERE ssm.source_set_id = ?
+            AND s.user_id = ?
+            AND s.approval_status IN ('auto_accepted', 'approved')`
       )
-      .all(actRow.source_set_id) as Array<{
+      .all(actRow.source_set_id, params.userId) as Array<{
       chunkId: string;
       sourceTitle: string;
       publisher: string;
@@ -359,8 +369,10 @@ export class SocraticTutorEngine {
 
     const { competencyState, syllabusRoute } = this.store.transaction(() => {
       this.store.db
-        .prepare(`UPDATE activity_events SET current_assistance_level = ? WHERE id = ?`)
-        .run(effectiveAssistance, params.activityEventId);
+        .prepare(
+          `UPDATE activity_events SET current_assistance_level = ? WHERE id = ? AND user_id = ?`
+        )
+        .run(effectiveAssistance, params.activityEventId, params.userId);
 
       // Record observation in `evidence_observations` and derive competency state
       const compState = this.competencyEngine.recordObservationAndDeriveState({
@@ -449,8 +461,10 @@ export class SocraticTutorEngine {
         effectiveAssistance === "unaided"
       ) {
         this.store.db
-          .prepare(`UPDATE activity_events SET status = 'completed', ended_at = ? WHERE id = ?`)
-          .run(params.nowIso, params.activityEventId);
+          .prepare(
+            `UPDATE activity_events SET status = 'completed', ended_at = ? WHERE id = ? AND user_id = ?`
+          )
+          .run(params.nowIso, params.activityEventId, params.userId);
       }
 
       return { competencyState: compState, syllabusRoute: route };
@@ -478,6 +492,47 @@ export class SocraticTutorEngine {
     learnerComment: string;
     nowIso: string;
   }): CitationMarker & { noteId: string; noteType: string; learnerComment: string } {
+    const actRow = this.store.db
+      .prepare(`SELECT user_id FROM activity_events WHERE id = ?`)
+      .get(params.activityEventId) as { user_id: string } | undefined;
+    if (!actRow) {
+      throw new Error(`Activity event not found: ${params.activityEventId}`);
+    }
+    if (actRow.user_id !== params.userId) {
+      throw new Error(
+        `Forbidden: activity event ${params.activityEventId} does not belong to user ${params.userId}.`
+      );
+    }
+
+    const chunk = this.store.db
+      .prepare(
+        `SELECT sc.id AS chunkId, s.user_id AS ownerUserId, s.title AS sourceTitle, s.publisher, s.trust_tier AS trustTier,
+                s.canonical_url AS canonicalUrl, sc.section_heading AS sectionHeading, sc.anchor_slug AS anchorSlug
+           FROM source_chunks sc
+           JOIN sources s ON s.id = sc.source_id
+          WHERE sc.id = ?`
+      )
+      .get(params.sourceChunkId) as
+      | {
+          chunkId: string;
+          ownerUserId: string;
+          sourceTitle: string;
+          publisher: string;
+          trustTier: number;
+          canonicalUrl: string;
+          sectionHeading: string;
+          anchorSlug: string;
+        }
+      | undefined;
+    if (!chunk) {
+      throw new Error(`Source chunk not found: ${params.sourceChunkId}`);
+    }
+    if (chunk.ownerUserId !== params.userId) {
+      throw new Error(
+        `Forbidden: source chunk ${params.sourceChunkId} does not belong to user ${params.userId}.`
+      );
+    }
+
     this.store.db
       .prepare(
         `INSERT INTO learner_highlights_notes
@@ -494,29 +549,6 @@ export class SocraticTutorEngine {
         params.learnerComment,
         params.nowIso
       );
-
-    const chunk = this.store.db
-      .prepare(
-        `SELECT sc.id AS chunkId, s.title AS sourceTitle, s.publisher, s.trust_tier AS trustTier,
-                s.canonical_url AS canonicalUrl, sc.section_heading AS sectionHeading, sc.anchor_slug AS anchorSlug
-           FROM source_chunks sc
-           JOIN sources s ON s.id = sc.source_id
-          WHERE sc.id = ?`
-      )
-      .get(params.sourceChunkId) as
-      | {
-          chunkId: string;
-          sourceTitle: string;
-          publisher: string;
-          trustTier: number;
-          canonicalUrl: string;
-          sectionHeading: string;
-          anchorSlug: string;
-        }
-      | undefined;
-    if (!chunk) {
-      throw new Error(`Source chunk not found: ${params.sourceChunkId}`);
-    }
 
     return {
       noteId: params.id,

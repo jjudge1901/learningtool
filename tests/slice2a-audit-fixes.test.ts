@@ -57,4 +57,61 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     });
     assert.equal(ownerReview.reviewResult.approvalStatus, "approved");
   });
+
+  it("X10: submitLearnerTurn and addReadingHighlightOrNote reject cross-user activityEventId and sourceChunkId", async () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.ensureUserWorkspace("USR-UAT-01", "local_uat");
+    svc.ensureUserWorkspace("USR-UAT-02", "local_uat");
+
+    const victimUpload = svc.uploadWorkspaceSource({
+      userId: "USR-UAT-01",
+      title: "Victim Secret Manual",
+      publisher: "Internal",
+      trustTier: 4,
+      rawText: "# Private\nSECRET-BETA-777 proprietary formula.",
+    });
+    const victimChunkId = victimUpload.ingestedSource.chunks[0].chunkId;
+    const victimVm = svc.getWorkspaceState(undefined, "USR-UAT-01");
+    const victimConcept = victimVm.concepts[0];
+
+    const started = svc.startWorkspaceActivity({
+      userId: "USR-UAT-01",
+      goalId: victimVm.activeGoal.id,
+      activityEventId: "ACT-VICTIM-X10",
+      activityScope: "concept_exercise",
+      targetCriterionIds: [victimConcept.criterion.id],
+    });
+    assert.equal(started.activity.activityEventId, "ACT-VICTIM-X10");
+
+    await assert.rejects(
+      () =>
+        svc.submitWorkspaceTurn({
+          userId: "USR-UAT-02",
+          activityEventId: "ACT-VICTIM-X10",
+          conceptId: victimConcept.id,
+          criterionId: victimConcept.criterion.id,
+          learnerUtterance: "explain it",
+          requestDirectExplanationEscalation: true,
+        }),
+      /not found|forbidden|unauthorized|does not belong/i
+    );
+
+    const actAfter = svc.store.db
+      .prepare(`SELECT current_assistance_level, status FROM activity_events WHERE id = ?`)
+      .get("ACT-VICTIM-X10") as { current_assistance_level: string; status: string };
+    assert.equal(actAfter.current_assistance_level, "unaided");
+    assert.equal(actAfter.status, "started");
+
+    assert.throws(
+      () =>
+        svc.addWorkspaceNote({
+          userId: "USR-UAT-02",
+          sourceChunkId: victimChunkId,
+          selectionText: "SECRET-BETA-777",
+          noteType: "highlight",
+          learnerComment: "stolen",
+        }),
+      /not found|forbidden|unauthorized|does not belong/i
+    );
+  });
 });
