@@ -368,8 +368,15 @@ export class GoalOrchestrator {
       .get(input.userId) as { domain_background_notes: string } | undefined;
 
     const existingConceptCatalog = this.store.db
-      .prepare(`SELECT id, slug, title, canonical_domain AS domain FROM concepts ORDER BY id ASC`)
-      .all() as Array<{ id: string; slug: string; title: string; domain: string }>;
+      .prepare(
+        `SELECT DISTINCT c.id, c.slug, c.title, c.canonical_domain AS domain
+           FROM concepts c
+           JOIN goal_concepts gc ON gc.concept_id = c.id
+           JOIN learning_goals g ON g.id = gc.goal_id
+          WHERE g.user_id = ?
+          ORDER BY c.id ASC`
+      )
+      .all(input.userId) as Array<{ id: string; slug: string; title: string; domain: string }>;
 
     const synthesizer = this.llm.synthesizeGoalCurriculum
       ? this.llm.synthesizeGoalCurriculum.bind(this.llm)
@@ -522,10 +529,12 @@ export class GoalOrchestrator {
           "Tier 1/2 official sources auto-trusted; Tier 3 requires learner approval; Tier 4 direct uploads scoped to goal."
         );
 
-      // Link existing primary sources so every newly created goal starts with grounded context
+      // Link existing primary sources owned by this learner so new goals start with grounded context
       const defaultSources = this.store.db
-        .prepare(`SELECT id, trust_tier FROM sources WHERE trust_tier IN (1, 2) LIMIT 2`)
-        .all() as Array<{ id: string; trust_tier: number }>;
+        .prepare(
+          `SELECT id, trust_tier FROM sources WHERE user_id = ? AND trust_tier IN (1, 2) LIMIT 2`
+        )
+        .all(input.userId) as Array<{ id: string; trust_tier: number }>;
       for (const s of defaultSources) {
         this.store.db
           .prepare(

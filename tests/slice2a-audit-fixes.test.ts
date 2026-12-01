@@ -883,4 +883,88 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.equal(classifyUrlTrustTier("https://docs.python.org/3/library/venv.html"), 1);
     assert.equal(classifyUrlTrustTier("https://kubernetes.io/docs/concepts/"), 1);
   });
+
+  it("X16: GoalOrchestrator scopes existingConceptCatalog and default Tier 1/2 source auto-linking strictly to the requesting user", async () => {
+    let capturedCatalog: Array<{ id: string; title: string }> = [];
+    const spyingLlm = {
+      async evaluateCriterionAttempt() {
+        throw new Error("unused");
+      },
+      async generateSocraticTurn() {
+        throw new Error("unused");
+      },
+      async synthesizeGoalCurriculum(input: {
+        topic: string;
+        existingConceptCatalog?: Array<{ id: string; title: string }>;
+      }) {
+        capturedCatalog = input.existingConceptCatalog ?? [];
+        return {
+          title: input.topic,
+          outcomeStatement: "Mastery",
+          domain: "custom",
+          synthesisSource: "deterministic_fallback" as const,
+          concepts: [
+            {
+              id: `CON-${input.topic.replace(/[^A-Z0-9]/gi, "").slice(0, 12).toUpperCase()}`,
+              slug: `slug_${input.topic.replace(/[^a-z0-9]/gi, "").slice(0, 12).toLowerCase()}`,
+              title: input.topic,
+              description: "Desc",
+              domain: "custom",
+              targetLevel: "working_knowledge" as const,
+              criterionId: `CRIT-${input.topic.replace(/[^A-Z0-9]/gi, "").slice(0, 12).toUpperCase()}`,
+              observableRubric: "Rubric",
+              binarySubchecks: ["check_1"],
+            },
+          ],
+          conceptEdges: [],
+          capabilities: [],
+          capabilityEdges: [],
+        };
+      },
+    };
+
+    const svc = new WorkspaceService(":memory:", spyingLlm);
+    svc.ensureUserWorkspace("USR-UAT-01", "local_uat");
+    svc.ensureUserWorkspace("USR-UAT-02", "local_uat");
+
+    await svc.createGoalWithSynthesis({
+      userId: "USR-UAT-01",
+      goalId: "GOAL-X16-SECRET-A",
+      topic: "Secret Project X16 Quantum",
+    });
+    const secretSource = svc.uploadWorkspaceSource({
+      userId: "USR-UAT-01",
+      goalId: "GOAL-X16-SECRET-A",
+      title: "User A Tier 1 Secret Spec",
+      publisher: "Internal",
+      trustTier: 1,
+      rawText: "# Internal\nConfidential User A Tier 1 doc.",
+    });
+
+    capturedCatalog = [];
+    const userBGoal = await svc.createGoalWithSynthesis({
+      userId: "USR-UAT-02",
+      goalId: "GOAL-X16-USER-B",
+      topic: "Public Topic B",
+    });
+
+    assert.equal(
+      capturedCatalog.some((c) => c.title.includes("Secret Project X16 Quantum")),
+      false,
+      "User B synthesis catalog must not include User A's private concepts"
+    );
+
+    const linkedForeignSources = svc.store.db
+      .prepare(
+        `SELECT s.id FROM source_set_members ssm
+           JOIN sources s ON s.id = ssm.source_id
+          WHERE ssm.source_set_id = ? AND s.user_id != ?`
+      )
+      .all(userBGoal.creationResult.sourceSetId, "USR-UAT-02") as Array<{ id: string }>;
+    assert.equal(
+      linkedForeignSources.length,
+      0,
+      `User B's Source Set must not auto-link foreign sources (got ${JSON.stringify(linkedForeignSources)} vs ${secretSource.ingestedSource.sourceId})`
+    );
+  });
 });
