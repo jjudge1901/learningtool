@@ -5,6 +5,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import zlib from "node:zlib";
+import { extractTextFromPdfBuffer } from "../src/engine/source-pipeline.ts";
 import { WorkspaceService } from "../src/server/workspace-service.ts";
 
 describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
@@ -112,6 +114,22 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
           learnerComment: "stolen",
         }),
       /not found|forbidden|unauthorized|does not belong/i
+    );
+  });
+
+  it("X8: extractTextFromPdfBuffer enforces maxOutputLength and cumulative byte limits against zlib bombs", () => {
+    const hugeStream = `BT (${"A".repeat(10 * 1024 * 1024)}) Tj ET`;
+    const compressed = zlib.deflateSync(Buffer.from(hugeStream, "utf8"));
+    const bombPdf = Buffer.concat([
+      Buffer.from("%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode >>\nstream\n", "latin1"),
+      compressed,
+      Buffer.from("\nendstream\nendobj\n%%EOF", "latin1"),
+    ]);
+    assert.ok(bombPdf.byteLength < 64 * 1024, "Compressed bomb PDF should be tiny");
+
+    assert.throws(
+      () => extractTextFromPdfBuffer(bombPdf),
+      /exceeds|limit|too large|decompressed/i
     );
   });
 });

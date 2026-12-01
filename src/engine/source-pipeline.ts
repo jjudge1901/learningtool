@@ -169,10 +169,13 @@ function extractTextFromPdfContentStream(streamText: string): string[] {
   return lines;
 }
 
+const MAX_PDF_INFLATE_STREAM_BYTES = 8 * 1024 * 1024;
+const MAX_PDF_TOTAL_EXTRACTED_BYTES = 32 * 1024 * 1024;
+
 /**
  * Extracts readable text and headings from a raw binary `application/pdf` buffer (`Slice 2A`)
  * using only Node 24's standard library (`node:zlib` for `/FlateDecode` streams).
- * Validates the `%PDF-` header loudly before parsing.
+ * Validates the `%PDF-` header loudly before parsing and bounds decompression against zlib bombs.
  */
 export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
   if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.byteLength < 5) {
@@ -185,6 +188,7 @@ export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
 
   const latin = pdfBuffer.toString("latin1");
   const extractedLines: string[] = [];
+  let totalDecodedBytes = 0;
 
   // Scan all `stream ... endstream` blocks and inflate /FlateDecode where applicable
   const streamRe = /stream\r?\n([\s\S]*?)\r?\n?endstream/g;
@@ -193,10 +197,42 @@ export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
     const rawStreamBytes = Buffer.from(match[1], "latin1");
     let decoded = match[1];
     try {
-      const inflated = zlib.inflateSync(rawStreamBytes);
+      const inflated = zlib.inflateSync(rawStreamBytes, {
+        maxOutputLength: MAX_PDF_INFLATE_STREAM_BYTES,
+      });
+      totalDecodedBytes += inflated.byteLength;
+      if (totalDecodedBytes > MAX_PDF_TOTAL_EXTRACTED_BYTES) {
+        throw new Error(
+          `PDF decompressed content exceeds cumulative limit (${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB).`
+        );
+      }
       decoded = inflated.toString("utf8");
-    } catch {
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code;
+      if (
+        err instanceof RangeError ||
+        code === "ERR_BUFFER_TOO_LARGE" ||
+        (err instanceof Error && err.message.includes("exceeds cumulative limit"))
+      ) {
+        throw new Error(
+          `PDF stream decompressed size exceeds limit (${Math.round(
+            MAX_PDF_INFLATE_STREAM_BYTES / (1024 * 1024)
+          )} MB per stream / ${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB total).`
+        );
+      }
       // Not zlib-compressed (uncompressed PDF content stream) — parse as-is
+      totalDecodedBytes += rawStreamBytes.byteLength;
+      if (totalDecodedBytes > MAX_PDF_TOTAL_EXTRACTED_BYTES) {
+        throw new Error(
+          `PDF content exceeds cumulative limit (${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB).`
+        );
+      }
     }
     const streamLines = extractTextFromPdfContentStream(decoded);
     extractedLines.push(...streamLines);
