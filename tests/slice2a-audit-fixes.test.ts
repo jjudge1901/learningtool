@@ -630,4 +630,20 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       "Goal 2 must preserve all 4 of its own Networking concepts instead of colliding on idPrefix with Goal 1 Security concepts"
     );
   });
+
+  it("C20: reviewCandidateSource rejects unknown sourceId loudly and createRelatedGoalWithKnowledgeReuse rejects empty sharedConceptIds", () => {
+    const svc = new WorkspaceService(":memory:");
+    assert.throws(
+      () => svc.reviewWorkspaceSource({ sourceId: "", decision: "approved" }),
+      /source not found/i
+    );
+    assert.throws(
+      () =>
+        svc.createWorkspaceRelatedGoal({
+          newGoalId: "GOAL-EMPTY-SHARED",
+          sharedConceptIds: [],
+        }),
+      /at least one shared concept/i
+    );
+  });
 });

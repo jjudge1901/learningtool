@@ -500,6 +500,9 @@ export class SyllabusRouter {
     skippedFoundationalConceptIds: string[];
     remainingVerificationConceptIds: string[];
   } {
+    if (!Array.isArray(params.sharedConceptIds) || params.sharedConceptIds.length === 0) {
+      throw new Error("createRelatedGoalWithKnowledgeReuse requires at least one shared concept ID.");
+    }
     return this.store.transaction(() => {
       this.store.db
         .prepare(
