@@ -610,4 +610,24 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       [resT4.creationResult!.sourceSetId]
     );
   });
+
+  it("C19: deterministic synthesis hashes topic into idPrefix so topics sharing an 18-char prefix do not collide", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const g1 = await svc.createGoalWithSynthesis({
+      goalId: "GOAL-K8S-SEC",
+      topic: "Enterprise Kubernetes Security",
+    });
+    const g2 = await svc.createGoalWithSynthesis({
+      goalId: "GOAL-K8S-NET",
+      topic: "Enterprise Kubernetes Networking",
+    });
+    const networkingConcepts = g2.workspace.concepts.filter((c) =>
+      c.canonicalName.includes("Networking")
+    );
+    assert.equal(
+      networkingConcepts.length,
+      4,
+      "Goal 2 must preserve all 4 of its own Networking concepts instead of colliding on idPrefix with Goal 1 Security concepts"
+    );
+  });
 });

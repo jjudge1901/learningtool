@@ -7,6 +7,8 @@
  *   and adversarial paraphrase testing, plus `GeminiLLMProvider` for live API calls.
  */
 
+import crypto from "node:crypto";
+
 export interface SubcheckEvaluationResult {
   criterionId: string;
   subcheckResults: Record<string, boolean>;
@@ -416,13 +418,19 @@ export class DeterministicRubricProvider implements LLMProvider {
     input: GoalCurriculumSynthesisInput
   ): Promise<SynthesizedGoalCurriculum> {
     const cleanTopic = input.topic.trim() || "Custom Technical Domain";
-    const slugBase =
+    const topicHash = crypto
+      .createHash("sha256")
+      .update(cleanTopic.toLowerCase(), "utf8")
+      .digest("hex")
+      .slice(0, 6);
+    const rawSlug =
       cleanTopic
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_+|_+$/g, "")
-        .slice(0, 28) || "custom_topic";
-    const idPrefix = slugBase.toUpperCase().replace(/[^A-Z0-9]+/g, "-").slice(0, 18);
+        .replace(/^_+|_+$/g, "") || "custom_topic";
+    const slugBase = `${rawSlug.slice(0, 20)}_${topicHash}`;
+    const rawPrefix = rawSlug.toUpperCase().replace(/[^A-Z0-9]+/g, "-");
+    const idPrefix = `${rawPrefix.slice(0, 11)}-${topicHash.toUpperCase()}`;
 
     const excerpts = input.sourceExcerpts ?? [];
     const existingCatalog = input.existingConceptCatalog ?? [];
