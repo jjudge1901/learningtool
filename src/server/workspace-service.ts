@@ -552,9 +552,10 @@ export class WorkspaceService {
            JOIN sources s ON s.id = sc.source_id
            JOIN source_set_members ssm ON ssm.source_id = s.id AND ssm.source_set_id = ?
           WHERE s.approval_status IN ('auto_accepted', 'approved')
+            AND s.user_id = ?
           ORDER BY s.trust_tier ASC, sc.id ASC`
       )
-      .all(activeSourceSetId) as Array<Omit<SourceChunkView, "directUrlWithAnchor">>;
+      .all(activeSourceSetId, activeUserId) as Array<Omit<SourceChunkView, "directUrlWithAnchor">>;
 
     const sourceChunks: SourceChunkView[] = chunkRows.map((ch) => ({
       ...ch,
@@ -1406,6 +1407,7 @@ export class WorkspaceService {
     const sourceSetId = this.resolveSourceSetId(goalId);
 
     const reviewResult = this.sourcePipeline.reviewCandidateSource({
+      userId: activeUserId,
       sourceId: params.sourceId,
       sourceSetId,
       decision: params.decision,

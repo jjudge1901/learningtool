@@ -543,6 +543,7 @@ export class SourceAcquisitionPipeline {
    * Approving adds it to the active `Source Set`; rejecting excludes it from grounding.
    */
   public reviewCandidateSource(params: {
+    userId?: string;
     sourceId: string;
     sourceSetId: string;
     decision: "approved" | "rejected";
@@ -553,6 +554,18 @@ export class SourceAcquisitionPipeline {
     addedToActiveSourceSet: boolean;
   } {
     return this.store.transaction(() => {
+      const sourceRow = this.store.db
+        .prepare(`SELECT id, user_id FROM sources WHERE id = ?`)
+        .get(params.sourceId) as { id: string; user_id: string } | undefined;
+      if (!sourceRow) {
+        throw new Error(`Source not found: ${params.sourceId}`);
+      }
+      if (params.userId && sourceRow.user_id !== params.userId) {
+        throw new Error(
+          `Forbidden: source ${params.sourceId} does not belong to user ${params.userId}.`
+        );
+      }
+
       this.store.db
         .prepare(`UPDATE sources SET approval_status = ? WHERE id = ?`)
         .run(params.decision, params.sourceId);

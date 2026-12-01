@@ -1,0 +1,60 @@
+/**
+ * Slice 2A Audit Fixes Verification Suite (`tests/slice2a-audit-fixes.test.ts`)
+ * Test-proven fixes for `/audit_code all` v03 findings (`C13–C22`, `P9–P15`, `S10–S15`, `X8–X18`).
+ */
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { WorkspaceService } from "../src/server/workspace-service.ts";
+
+describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
+  it("X9: reviewCandidateSource rejects cross-user source approval/rejection and scopes workspace chunks by user_id", () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.ensureUserWorkspace("USR-UAT-01", "local_uat");
+    svc.ensureUserWorkspace("USR-UAT-02", "local_uat");
+
+    const victimUpload = svc.uploadWorkspaceSource({
+      userId: "USR-UAT-01",
+      title: "Victim Private Tier 3 Notes",
+      publisher: "Private Draft",
+      trustTier: 3,
+      rawText: "# Confidential\nSECRET-ALPHA-999 internal architecture details.",
+    });
+
+    assert.equal(victimUpload.ingestedSource.approvalStatus, "pending_learner");
+
+    assert.throws(
+      () =>
+        svc.reviewWorkspaceSource({
+          userId: "USR-UAT-02",
+          sourceId: victimUpload.ingestedSource.sourceId,
+          decision: "approved",
+        }),
+      /not found|forbidden|unauthorized|does not belong/i
+    );
+
+    assert.throws(
+      () =>
+        svc.reviewWorkspaceSource({
+          userId: "USR-UAT-02",
+          sourceId: victimUpload.ingestedSource.sourceId,
+          decision: "rejected",
+        }),
+      /not found|forbidden|unauthorized|does not belong/i
+    );
+
+    const attackerVm = svc.getWorkspaceState(undefined, "USR-UAT-02");
+    assert.equal(
+      attackerVm.sourceChunks.some((c) => c.contentMarkdown.includes("SECRET-ALPHA-999")),
+      false
+    );
+
+    // Owner can still approve their own source cleanly
+    const ownerReview = svc.reviewWorkspaceSource({
+      userId: "USR-UAT-01",
+      sourceId: victimUpload.ingestedSource.sourceId,
+      decision: "approved",
+    });
+    assert.equal(ownerReview.reviewResult.approvalStatus, "approved");
+  });
+});
