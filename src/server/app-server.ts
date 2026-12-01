@@ -79,6 +79,7 @@ async function readRawBodyBuffer(
 export interface HandleWorkspaceHttpOptions {
   authMode?: AuthMode;
   jwtSecret?: string;
+  preBufferedPdf?: Buffer;
 }
 
 export async function handleWorkspaceHttpRequest(
@@ -134,8 +135,9 @@ export async function handleWorkspaceHttpRequest(
         action === "upload-source" &&
         contentType.startsWith("application/pdf")
       ) {
-        const arrayBuf = await request.arrayBuffer();
-        if (arrayBuf.byteLength > MAX_PDF_BODY_BYTES) {
+        const pdfBuffer =
+          options.preBufferedPdf ?? Buffer.from(await request.arrayBuffer());
+        if (pdfBuffer.byteLength > MAX_PDF_BODY_BYTES) {
           return new Response(
             JSON.stringify({
               error: "Payload Too Large: binary PDF upload exceeds 100 MB limit.",
@@ -146,7 +148,6 @@ export async function handleWorkspaceHttpRequest(
             }
           );
         }
-        const pdfBuffer = Buffer.from(arrayBuf);
         const parsedTier = Number(request.headers.get("x-upload-trust-tier") ?? 4);
         const validTier: 1 | 2 | 3 | 4 =
           parsedTier === 1 || parsedTier === 2 || parsedTier === 3 || parsedTier === 4
@@ -292,9 +293,16 @@ export function createWorkspaceHttpServer(
       const webReq = new Request(`http://${req.headers.host ?? "127.0.0.1"}${reqUrl}`, {
         method: req.method ?? "GET",
         headers: forwardedHeaders,
-        body: rawBodyBuf ? new Uint8Array(rawBodyBuf) : undefined,
+        body:
+          !isBinaryPdfUpload && rawBodyBuf
+            ? new Uint8Array(rawBodyBuf.buffer, rawBodyBuf.byteOffset, rawBodyBuf.byteLength)
+            : undefined,
       });
-      const webRes = await handleWorkspaceHttpRequest(webReq, service);
+      const webRes = await handleWorkspaceHttpRequest(
+        webReq,
+        service,
+        isBinaryPdfUpload && rawBodyBuf ? { preBufferedPdf: rawBodyBuf } : {}
+      );
       const headersObj: Record<string, string> = {};
       webRes.headers.forEach((v, k) => {
         headersObj[k] = v;

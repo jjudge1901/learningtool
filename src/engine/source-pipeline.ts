@@ -12,6 +12,7 @@
  */
 
 import crypto from "node:crypto";
+import util from "node:util";
 import zlib from "node:zlib";
 import type { LearningStore } from "../db/store.ts";
 import {
@@ -171,76 +172,49 @@ function extractTextFromPdfContentStream(streamText: string): string[] {
 
 const MAX_PDF_INFLATE_STREAM_BYTES = 8 * 1024 * 1024;
 const MAX_PDF_TOTAL_EXTRACTED_BYTES = 32 * 1024 * 1024;
+const PDF_STREAM_MARKER = Buffer.from("stream", "ascii");
+const PDF_ENDSTREAM_MARKER = Buffer.from("endstream", "ascii");
+const inflateAsync = util.promisify(zlib.inflate);
 
 /**
- * Extracts readable text and headings from a raw binary `application/pdf` buffer (`Slice 2A`)
- * using only Node 24's standard library (`node:zlib` for `/FlateDecode` streams).
- * Validates the `%PDF-` header loudly before parsing and bounds decompression against zlib bombs.
+ * Yields zero-copy `Buffer.subarray` slices for every `stream ... endstream` block in `pdfBuffer`
+ * without allocating a full-buffer latin1 JS string copy (`P9` memory optimization).
  */
-export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
-  if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.byteLength < 5) {
-    throw new Error("Invalid PDF binary: empty or truncated buffer.");
-  }
-  const headerSlice = pdfBuffer.subarray(0, 1024).toString("latin1");
-  if (!headerSlice.includes("%PDF-")) {
-    throw new Error("Invalid PDF binary: missing %PDF- header.");
-  }
-
-  const latin = pdfBuffer.toString("latin1");
-  const extractedLines: string[] = [];
-  let totalDecodedBytes = 0;
-
-  // Scan all `stream ... endstream` blocks and inflate /FlateDecode where applicable
-  const streamRe = /stream\r?\n([\s\S]*?)\r?\n?endstream/g;
-  let match: RegExpExecArray | null;
-  while ((match = streamRe.exec(latin)) !== null) {
-    const rawStreamBytes = Buffer.from(match[1], "latin1");
-    let decoded = match[1];
-    try {
-      const inflated = zlib.inflateSync(rawStreamBytes, {
-        maxOutputLength: MAX_PDF_INFLATE_STREAM_BYTES,
-      });
-      totalDecodedBytes += inflated.byteLength;
-      if (totalDecodedBytes > MAX_PDF_TOTAL_EXTRACTED_BYTES) {
-        throw new Error(
-          `PDF decompressed content exceeds cumulative limit (${Math.round(
-            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
-          )} MB).`
-        );
-      }
-      decoded = inflated.toString("utf8");
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException | undefined)?.code;
-      if (
-        err instanceof RangeError ||
-        code === "ERR_BUFFER_TOO_LARGE" ||
-        (err instanceof Error && err.message.includes("exceeds cumulative limit"))
-      ) {
-        throw new Error(
-          `PDF stream decompressed size exceeds limit (${Math.round(
-            MAX_PDF_INFLATE_STREAM_BYTES / (1024 * 1024)
-          )} MB per stream / ${Math.round(
-            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
-          )} MB total).`
-        );
-      }
-      // Not zlib-compressed (uncompressed PDF content stream) — parse as-is
-      totalDecodedBytes += rawStreamBytes.byteLength;
-      if (totalDecodedBytes > MAX_PDF_TOTAL_EXTRACTED_BYTES) {
-        throw new Error(
-          `PDF content exceeds cumulative limit (${Math.round(
-            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
-          )} MB).`
-        );
+function* iterPdfStreamSlices(pdfBuffer: Buffer): Generator<Buffer> {
+  let cursor = 0;
+  while (cursor < pdfBuffer.byteLength) {
+    const markerIdx = pdfBuffer.indexOf(PDF_STREAM_MARKER, cursor);
+    if (markerIdx === -1) break;
+    let contentStart = markerIdx + PDF_STREAM_MARKER.byteLength;
+    if (pdfBuffer[contentStart] === 0x0d && pdfBuffer[contentStart + 1] === 0x0a) {
+      contentStart += 2;
+    } else if (pdfBuffer[contentStart] === 0x0a) {
+      contentStart += 1;
+    } else {
+      cursor = contentStart;
+      continue;
+    }
+    const endIdx = pdfBuffer.indexOf(PDF_ENDSTREAM_MARKER, contentStart);
+    if (endIdx === -1) break;
+    let contentEnd = endIdx;
+    if (contentEnd > contentStart && pdfBuffer[contentEnd - 1] === 0x0a) {
+      contentEnd--;
+      if (contentEnd > contentStart && pdfBuffer[contentEnd - 1] === 0x0d) {
+        contentEnd--;
       }
     }
-    const streamLines = extractTextFromPdfContentStream(decoded);
-    extractedLines.push(...streamLines);
+    yield pdfBuffer.subarray(contentStart, contentEnd);
+    cursor = endIdx + PDF_ENDSTREAM_MARKER.byteLength;
   }
+}
 
-  // Fallback for minimalist PDFs with direct Tj operators outside stream markers
+function finalizeExtractedPdfLines(pdfBuffer: Buffer, extractedLines: string[]): string {
+  // Fallback for minimalist PDFs with direct Tj operators outside stream markers (bounded slice)
   if (extractedLines.length === 0) {
-    extractedLines.push(...extractTextFromPdfContentStream(latin));
+    const fallbackBytes = Math.min(pdfBuffer.byteLength, MAX_PDF_INFLATE_STREAM_BYTES);
+    extractedLines.push(
+      ...extractTextFromPdfContentStream(pdfBuffer.subarray(0, fallbackBytes).toString("latin1"))
+    );
   }
 
   // Promote obvious Section / Chapter headings into Markdown headings for `#anchor` chunking
@@ -261,6 +235,125 @@ export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
     );
   }
   return text;
+}
+
+function validatePdfHeader(pdfBuffer: Buffer): void {
+  if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.byteLength < 5) {
+    throw new Error("Invalid PDF binary: empty or truncated buffer.");
+  }
+  const headerSlice = pdfBuffer.subarray(0, 1024).toString("latin1");
+  if (!headerSlice.includes("%PDF-")) {
+    throw new Error("Invalid PDF binary: missing %PDF- header.");
+  }
+}
+
+function isInflateLimitError(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  return (
+    err instanceof RangeError ||
+    code === "ERR_BUFFER_TOO_LARGE" ||
+    (err instanceof Error && err.message.includes("exceeds cumulative limit"))
+  );
+}
+
+/**
+ * Extracts readable text and headings from a raw binary `application/pdf` buffer (`Slice 2A`)
+ * using zero-copy `Buffer.indexOf` stream slicing and bounded `node:zlib` decompression (`X8`, `P9`).
+ */
+export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
+  validatePdfHeader(pdfBuffer);
+  const extractedLines: string[] = [];
+  let totalDecodedBytes = 0;
+
+  for (const rawStreamSlice of iterPdfStreamSlices(pdfBuffer)) {
+    let decoded: string;
+    try {
+      const inflated = zlib.inflateSync(rawStreamSlice, {
+        maxOutputLength: MAX_PDF_INFLATE_STREAM_BYTES,
+      });
+      totalDecodedBytes += inflated.byteLength;
+      if (totalDecodedBytes > MAX_PDF_TOTAL_EXTRACTED_BYTES) {
+        throw new Error(
+          `PDF decompressed content exceeds cumulative limit (${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB).`
+        );
+      }
+      decoded = inflated.toString("utf8");
+    } catch (err) {
+      if (isInflateLimitError(err)) {
+        throw new Error(
+          `PDF stream decompressed size exceeds limit (${Math.round(
+            MAX_PDF_INFLATE_STREAM_BYTES / (1024 * 1024)
+          )} MB per stream / ${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB total).`
+        );
+      }
+      totalDecodedBytes += rawStreamSlice.byteLength;
+      if (totalDecodedBytes > MAX_PDF_TOTAL_EXTRACTED_BYTES) {
+        throw new Error(
+          `PDF content exceeds cumulative limit (${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB).`
+        );
+      }
+      decoded = rawStreamSlice.toString("latin1");
+    }
+    extractedLines.push(...extractTextFromPdfContentStream(decoded));
+  }
+
+  return finalizeExtractedPdfLines(pdfBuffer, extractedLines);
+}
+
+/**
+ * Async non-blocking variant of `extractTextFromPdfBuffer` using libuv threadpool `zlib.inflate`
+ * so large multi-stream PDFs do not stall the Node event loop (`P9`).
+ */
+export async function extractTextFromPdfBufferAsync(pdfBuffer: Buffer): Promise<string> {
+  validatePdfHeader(pdfBuffer);
+  const extractedLines: string[] = [];
+  let totalDecodedBytes = 0;
+
+  for (const rawStreamSlice of iterPdfStreamSlices(pdfBuffer)) {
+    let decoded: string;
+    try {
+      const inflated = (await inflateAsync(rawStreamSlice, {
+        maxOutputLength: MAX_PDF_INFLATE_STREAM_BYTES,
+      })) as Buffer;
+      totalDecodedBytes += inflated.byteLength;
+      if (totalDecodedBytes > MAX_PDF_TOTAL_EXTRACTED_BYTES) {
+        throw new Error(
+          `PDF decompressed content exceeds cumulative limit (${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB).`
+        );
+      }
+      decoded = inflated.toString("utf8");
+    } catch (err) {
+      if (isInflateLimitError(err)) {
+        throw new Error(
+          `PDF stream decompressed size exceeds limit (${Math.round(
+            MAX_PDF_INFLATE_STREAM_BYTES / (1024 * 1024)
+          )} MB per stream / ${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB total).`
+        );
+      }
+      totalDecodedBytes += rawStreamSlice.byteLength;
+      if (totalDecodedBytes > MAX_PDF_TOTAL_EXTRACTED_BYTES) {
+        throw new Error(
+          `PDF content exceeds cumulative limit (${Math.round(
+            MAX_PDF_TOTAL_EXTRACTED_BYTES / (1024 * 1024)
+          )} MB).`
+        );
+      }
+      decoded = rawStreamSlice.toString("latin1");
+    }
+    extractedLines.push(...extractTextFromPdfContentStream(decoded));
+  }
+
+  return finalizeExtractedPdfLines(pdfBuffer, extractedLines);
 }
 
 /**
@@ -769,7 +862,7 @@ export class SourceAcquisitionPipeline {
     input: Omit<DirectUploadInput, "rawText"> & { pdfBuffer: Buffer },
     llm?: LLMProvider
   ): Promise<IngestedSourceSummary> {
-    const rawText = extractTextFromPdfBuffer(input.pdfBuffer);
+    const rawText = await extractTextFromPdfBufferAsync(input.pdfBuffer);
     const summary = this.ingestDirectUpload({
       ...input,
       rawText,

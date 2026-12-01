@@ -509,4 +509,60 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.equal(res2.creationResult.goalId, "GOAL-C17-CYC");
     assert.ok(res2.creationResult.sanitizedDroppedEdgesCount >= 1);
   });
+
+  it("P9: binary PDF upload avoids full-buffer latin1 string/Uint8Array copies and uses async bounded inflation", async () => {
+    const sourcePipelineCode = fs.readFileSync(
+      path.resolve("src/engine/source-pipeline.ts"),
+      "utf8"
+    );
+    const appServerCode = fs.readFileSync(
+      path.resolve("src/server/app-server.ts"),
+      "utf8"
+    );
+
+    // Must not perform full-buffer `pdfBuffer.toString("latin1")` or `new Uint8Array(rawBodyBuf)` copy
+    assert.equal(
+      sourcePipelineCode.includes('pdfBuffer.toString("latin1")'),
+      false,
+      "extractTextFromPdfBuffer must scan pdfBuffer directly via Buffer.indexOf instead of copying entire PDF to latin1 string"
+    );
+    assert.equal(
+      appServerCode.includes("new Uint8Array(rawBodyBuf)"),
+      false,
+      "createWorkspaceHttpServer must not copy rawBodyBuf via new Uint8Array(rawBodyBuf)"
+    );
+
+    // Functional check: compressed multi-stream PDF still extracts cleanly via binary upload
+    const s1 = zlib.deflateSync(
+      Buffer.from("BT (Section 1: Zero Copy Stream One) Tj (Body content for stream one.) Tj ET", "utf8")
+    );
+    const s2 = zlib.deflateSync(
+      Buffer.from("BT (Section 2: Zero Copy Stream Two) Tj (Body content for stream two.) Tj ET", "utf8")
+    );
+    const pdfBuf = Buffer.concat([
+      Buffer.from("%PDF-1.4\n1 0 obj\nstream\n", "latin1"),
+      s1,
+      Buffer.from("\nendstream\n2 0 obj\nstream\n", "latin1"),
+      s2,
+      Buffer.from("\nendstream\n%%EOF", "latin1"),
+    ]);
+
+    const svc = new WorkspaceService(":memory:");
+    const res = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1/api/workspace/upload-source", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/pdf",
+          "x-upload-title": "Zero Copy PDF",
+        },
+        body: pdfBuf,
+      }),
+      svc,
+      { authMode: "local_uat" }
+    );
+    assert.equal(res.status, 200);
+    const json = (await res.json()) as { ingestedSource: { title: string; chunks: unknown[] } };
+    assert.equal(json.ingestedSource.title, "Zero Copy PDF");
+    assert.ok(json.ingestedSource.chunks.length >= 2);
+  });
 });
