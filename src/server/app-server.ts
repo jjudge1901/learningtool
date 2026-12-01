@@ -56,6 +56,11 @@ export function loadDotEnvIfPresent(
 
 const MAX_BODY_BYTES = 1_048_576;
 const MAX_PDF_BODY_BYTES = 100 * 1024 * 1024;
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+};
 
 async function readRawBodyBuffer(
   req: http.IncomingMessage,
@@ -113,11 +118,14 @@ export async function handleWorkspaceHttpRequest(
         service,
         { userId: resolvedUser.userId, authMode: resolvedUser.authMode }
       );
-      const headers: Record<string, string> = { "Content-Type": "text/html; charset=utf-8" };
+      const headers: Record<string, string> = {
+        "Content-Type": "text/html; charset=utf-8",
+        ...SECURITY_HEADERS,
+      };
       if (resolvedUser.authMode === "local_uat" && url.searchParams.get("user")) {
         headers["Set-Cookie"] = `lt_user=${encodeURIComponent(
           resolvedUser.userId
-        )}; Path=/; SameSite=Lax`;
+        )}; Path=/; HttpOnly; SameSite=Lax`;
       }
       return new Response(html, {
         status: 200,
@@ -225,7 +233,10 @@ export async function handleWorkspaceHttpRequest(
       });
       return new Response(JSON.stringify(payload), {
         status,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          ...SECURITY_HEADERS,
+        },
       });
     }
 

@@ -1007,4 +1007,18 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     });
     assert.equal(turn.turnResult.syllabusRoute.activeRemediationDetour, null);
   });
+
+  it("X18: lt_user cookie includes HttpOnly and HTTP responses include core security headers", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const res = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1/workspace/GOAL-GIT-PR-01?user=USR-UAT-02"),
+      svc,
+      { authMode: "local_uat" }
+    );
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("set-cookie") ?? "", /HttpOnly/i);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("x-frame-options"), "DENY");
+    assert.equal(res.headers.get("referrer-policy"), "no-referrer");
+  });
 });
