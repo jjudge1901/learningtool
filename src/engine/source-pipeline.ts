@@ -387,12 +387,16 @@ export function classifyUrlTrustTier(rawUrl: string): 1 | 2 | 3 {
     "postgresql.org",
     "nodejs.org",
     "docs.crestron.com",
+    "docs.docker.com",
+    "doc.rust-lang.org",
+    "docs.rs",
+    "docs.aws.amazon.com",
+    "learn.microsoft.com",
   ];
   if (
     tier1Hosts.includes(host) ||
     host.endsWith(".gov") ||
-    host.endsWith(".edu") ||
-    host.startsWith("docs.")
+    host.endsWith(".edu")
   ) {
     return 1;
   }

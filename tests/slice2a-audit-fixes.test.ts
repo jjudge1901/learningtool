@@ -17,7 +17,10 @@ import {
   getSharedWorkspaceService,
   resolveWorkspacePage,
 } from "../src/app/workspace/[goalId]/page-controller.ts";
-import { extractTextFromPdfBuffer } from "../src/engine/source-pipeline.ts";
+import {
+  classifyUrlTrustTier,
+  extractTextFromPdfBuffer,
+} from "../src/engine/source-pipeline.ts";
 import { GeminiLLMProvider } from "../src/lib/llm/gemini-provider.ts";
 import { handleWorkspaceHttpRequest } from "../src/server/app-server.ts";
 import { getActiveAuthMode, signHs256Jwt } from "../src/server/auth.ts";
@@ -873,5 +876,11 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       if (prev === undefined) delete process.env.AUTH_MODE;
       else process.env.AUTH_MODE = prev;
     }
+  });
+
+  it("X15: classifyUrlTrustTier does not auto-trust arbitrary docs.* subdomains as Tier 1", () => {
+    assert.equal(classifyUrlTrustTier("https://docs.evil-spam.example/guide"), 3);
+    assert.equal(classifyUrlTrustTier("https://docs.python.org/3/library/venv.html"), 1);
+    assert.equal(classifyUrlTrustTier("https://kubernetes.io/docs/concepts/"), 1);
   });
 });
