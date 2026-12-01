@@ -462,12 +462,21 @@ export class SourceAcquisitionPipeline {
         input.sourceId ??
         `SRC-UP-${contentHash.slice(0, 8).toUpperCase()}`;
 
-      if (!existing && input.sourceId) {
-        const idCollision = this.store.db
-          .prepare(`SELECT id FROM sources WHERE id = ?`)
-          .get(input.sourceId) as { id: string } | undefined;
-        if (idCollision) {
-          sourceId = `${input.sourceId}-${contentHash.slice(0, 6).toUpperCase()}`;
+      if (!existing) {
+        const checkIdStmt = this.store.db.prepare(`SELECT id FROM sources WHERE id = ?`);
+        if (checkIdStmt.get(sourceId)) {
+          const userSuffix = crypto
+            .createHash("sha256")
+            .update(`${input.userId}:${contentHash}`, "utf8")
+            .digest("hex")
+            .slice(0, 6)
+            .toUpperCase();
+          let candidate = `${sourceId}-${userSuffix}`;
+          let attempt = 2;
+          while (checkIdStmt.get(candidate)) {
+            candidate = `${sourceId}-${userSuffix}-${attempt++}`;
+          }
+          sourceId = candidate;
         }
       }
 

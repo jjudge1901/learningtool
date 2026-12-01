@@ -246,4 +246,39 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       );
     }
   });
+
+  it("C13: multiple users can upload identical content and discover domain sources without sources.id PK collisions", () => {
+    const svc = new WorkspaceService(":memory:");
+    const users = ["USR-UAT-01", "USR-UAT-02", "USR-UAT-03"];
+    for (const u of users) svc.ensureUserWorkspace(u, "local_uat");
+
+    const sharedDoc = "# Shared Manual\nIdentical bytes uploaded by three separate learners.";
+    const uploadedIds = new Set<string>();
+    for (const u of users) {
+      const res = svc.uploadWorkspaceSource({
+        userId: u,
+        title: "Shared Manual",
+        publisher: "Docs",
+        trustTier: 4,
+        rawText: sharedDoc,
+      });
+      uploadedIds.add(res.ingestedSource.sourceId);
+
+      // Re-upload by same user still deduplicates
+      const dup = svc.uploadWorkspaceSource({
+        userId: u,
+        title: "Shared Manual",
+        publisher: "Docs",
+        trustTier: 4,
+        rawText: sharedDoc,
+      });
+      assert.equal(dup.ingestedSource.deduplicatedExisting, true);
+      assert.equal(dup.ingestedSource.sourceId, res.ingestedSource.sourceId);
+
+      // All 3 users can also discover Python fixtures without User 3 colliding
+      const disc = svc.discoverWorkspaceSources({ userId: u, domainQuery: "python" });
+      assert.ok(disc.discoveredSources.length > 0);
+    }
+    assert.equal(uploadedIds.size, 3);
+  });
 });
