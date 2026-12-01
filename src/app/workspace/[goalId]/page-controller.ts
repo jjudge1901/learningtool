@@ -4,7 +4,12 @@
  * for `/workspace/[goalId]` in both Node 24 native TypeScript and Next.js App Router.
  */
 
-import type { AuthMode } from "../../../server/auth.ts";
+import {
+  AuthError,
+  getActiveAuthMode,
+  resolveRequestUser,
+  type AuthMode,
+} from "../../../server/auth.ts";
 import { WorkspaceService, type WorkspaceViewModel } from "../../../server/workspace-service.ts";
 import { renderWorkspaceHtml } from "../../../ui/workspace-renderer.ts";
 
@@ -19,6 +24,7 @@ export function getSharedWorkspaceService(): WorkspaceService {
 
 export interface WorkspacePageProps {
   params: Promise<{ goalId: string }> | { goalId: string };
+  request?: Request;
 }
 
 export async function resolveWorkspacePage(
@@ -32,7 +38,25 @@ export async function resolveWorkspacePage(
 }> {
   const resolvedParams = await Promise.resolve(props.params);
   const goalId = resolvedParams.goalId || "GOAL-GIT-PR-01";
-  const viewModel = service.getWorkspaceState(goalId, options.userId, options.authMode);
+  let effectiveUserId = options.userId;
+  let effectiveAuthMode = getActiveAuthMode(options.authMode);
+
+  if (!effectiveUserId && props.request) {
+    const resolved = resolveRequestUser(props.request, {
+      authMode: options.authMode,
+      defaultUserId: service.seeded.userId,
+    });
+    service.ensureUserWorkspace(resolved.userId, resolved.authProvider);
+    effectiveUserId = resolved.userId;
+    effectiveAuthMode = resolved.authMode;
+  } else if (effectiveAuthMode === "supabase_jwt" && !effectiveUserId) {
+    throw new AuthError(
+      401,
+      "Authentication required: authenticated userId or Request is required when AUTH_MODE=supabase_jwt."
+    );
+  }
+
+  const viewModel = service.getWorkspaceState(goalId, effectiveUserId, effectiveAuthMode);
   const html = renderWorkspaceHtml(viewModel);
   return { goalId: viewModel.activeGoal.id, viewModel, html };
 }

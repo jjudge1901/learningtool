@@ -6,7 +6,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import zlib from "node:zlib";
+import {
+  GET as nextApiGet,
+  POST as nextApiPost,
+} from "../src/app/api/workspace/[action]/route.ts";
+import {
+  getSharedWorkspaceService,
+  resolveWorkspacePage,
+} from "../src/app/workspace/[goalId]/page-controller.ts";
 import { extractTextFromPdfBuffer } from "../src/engine/source-pipeline.ts";
+import { signHs256Jwt } from "../src/server/auth.ts";
 import { WorkspaceService } from "../src/server/workspace-service.ts";
 
 describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
@@ -131,5 +140,82 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       () => extractTextFromPdfBuffer(bombPdf),
       /exceeds|limit|too large|decompressed/i
     );
+  });
+
+  it("X11: Next.js route.ts and page.tsx enforce AUTH_MODE=supabase_jwt, authProvider propagation, AuthError handling, 1MB body cap, and PDF binary upload", async () => {
+    const prevMode = process.env.AUTH_MODE;
+    const prevSecret = process.env.SUPABASE_JWT_SECRET;
+    try {
+      process.env.AUTH_MODE = "supabase_jwt";
+      process.env.SUPABASE_JWT_SECRET = "test-x11-secret";
+
+      // 1. resolveWorkspacePage (used by page.tsx) rejects unauthenticated access under supabase_jwt
+      await assert.rejects(
+        () => resolveWorkspacePage({ params: { goalId: "GOAL-GIT-PR-01" } }),
+        /authentication required/i
+      );
+
+      // 2. route.ts GET returns HTTP 401 JSON (not uncaught AuthError) when unauthenticated
+      const unauthRes = await nextApiGet(
+        new Request("http://127.0.0.1/api/workspace/state"),
+        { params: { action: "state" } }
+      );
+      assert.equal(unauthRes.status, 401);
+
+      // 3. route.ts GET with valid JWT persists auth_provider='supabase_jwt' (not 'local_uat')
+      const jwt = signHs256Jwt(
+        { sub: "JWT-X11-USER", exp: Math.floor(Date.now() / 1000) + 3600 },
+        "test-x11-secret"
+      );
+      const authRes = await nextApiGet(
+        new Request("http://127.0.0.1/api/workspace/state", {
+          headers: { Authorization: `Bearer ${jwt}` },
+        }),
+        { params: { action: "state" } }
+      );
+      assert.equal(authRes.status, 200);
+      const userRow = getSharedWorkspaceService().store.db
+        .prepare(`SELECT auth_provider FROM users WHERE id = ?`)
+        .get("JWT-X11-USER") as { auth_provider: string } | undefined;
+      assert.equal(userRow?.auth_provider, "supabase_jwt");
+
+      // 4. route.ts POST enforces 1 MB JSON ceiling (HTTP 413)
+      const hugeJsonRes = await nextApiPost(
+        new Request("http://127.0.0.1/api/workspace/upload-source", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${jwt}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ title: "Big", rawText: "x".repeat(1_100_000) }),
+        }),
+        { params: { action: "upload-source" } }
+      );
+      assert.equal(hugeJsonRes.status, 413);
+
+      // 5. route.ts POST supports raw binary application/pdf uploads
+      const samplePdf = Buffer.from(
+        "%PDF-1.4\n1 0 obj\n<<>>\nstream\nBT (Section 1: Next.js PDF Upload Works) Tj ET\nendstream\nendobj\n%%EOF",
+        "latin1"
+      );
+      const pdfRes = await nextApiPost(
+        new Request("http://127.0.0.1/api/workspace/upload-source", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${jwt}`,
+            "Content-Type": "application/pdf",
+            "x-upload-title": "NextJS PDF Test",
+          },
+          body: samplePdf,
+        }),
+        { params: { action: "upload-source" } }
+      );
+      assert.equal(pdfRes.status, 200);
+    } finally {
+      if (prevMode === undefined) delete process.env.AUTH_MODE;
+      else process.env.AUTH_MODE = prevMode;
+      if (prevSecret === undefined) delete process.env.SUPABASE_JWT_SECRET;
+      else process.env.SUPABASE_JWT_SECRET = prevSecret;
+    }
   });
 });

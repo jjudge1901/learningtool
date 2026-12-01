@@ -4,9 +4,12 @@
  * `deep-dive`, `pace`, `related-goal`, `snapshot`, `rollback`) to `WorkspaceService`.
  */
 
-import { resolveRequestUser, type AuthMode } from "../../../../server/auth.ts";
+import { AuthError, resolveRequestUser, type AuthMode } from "../../../../server/auth.ts";
 import { getSharedWorkspaceService } from "../../../workspace/[goalId]/page-controller.ts";
 import type { WorkspaceService } from "../../../../server/workspace-service.ts";
+
+const ROUTE_MAX_BODY_BYTES = 1_048_576;
+const ROUTE_MAX_PDF_BODY_BYTES = 100 * 1024 * 1024;
 
 export async function dispatchWorkspaceAction(
   action: string,
@@ -224,70 +227,148 @@ export async function dispatchWorkspaceAction(
   }
 }
 
+function routeErrorResponse(err: unknown): Response {
+  if (err instanceof AuthError) {
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: err.status,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  }
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  const sanitizedMessage = rawMessage.replace(
+    /[A-Za-z]:\\[^\s"']+|\/(?:Users|home|var|etc|app|tmp)\/[^\s"']+/g,
+    "[redacted-path]"
+  );
+  return new Response(JSON.stringify({ error: sanitizedMessage }), {
+    status: 500,
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ action: string }> | { action: string } }
 ): Promise<Response> {
-  const { action } = await Promise.resolve(context.params);
-  const resolvedUser = resolveRequestUser(request);
-  let body: Record<string, unknown> = {};
-  const rawText = (await request.text()).trim();
-  if (rawText.length > 0) {
-    try {
-      const parsed = JSON.parse(rawText);
-      body =
-        parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
-          ? (parsed as Record<string, unknown>)
-          : {};
-    } catch {
-      return new Response(JSON.stringify({ error: "Invalid JSON request body." }), {
-        status: 400,
+  try {
+    const { action } = await Promise.resolve(context.params);
+    const service = getSharedWorkspaceService();
+    const resolvedUser = resolveRequestUser(request, {
+      defaultUserId: service.seeded.userId,
+    });
+    service.ensureUserWorkspace(resolvedUser.userId, resolvedUser.authProvider);
+
+    const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
+    if (action === "upload-source" && contentType.startsWith("application/pdf")) {
+      const arrayBuf = await request.arrayBuffer();
+      if (arrayBuf.byteLength > ROUTE_MAX_PDF_BODY_BYTES) {
+        return new Response(
+          JSON.stringify({
+            error: "Payload Too Large: binary PDF upload exceeds 100 MB limit.",
+          }),
+          {
+            status: 413,
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+          }
+        );
+      }
+      const parsedTier = Number(request.headers.get("x-upload-trust-tier") ?? 4);
+      const validTier: 1 | 2 | 3 | 4 =
+        parsedTier === 1 || parsedTier === 2 || parsedTier === 3 || parsedTier === 4
+          ? parsedTier
+          : 4;
+      const result = await service.uploadWorkspacePdfBinary({
+        userId: resolvedUser.userId,
+        goalId: request.headers.get("x-upload-goal-id") ?? undefined,
+        sourceId: request.headers.get("x-upload-source-id") ?? undefined,
+        title: request.headers.get("x-upload-title")?.trim() || "Uploaded PDF Reference Manual",
+        publisher: request.headers.get("x-upload-publisher")?.trim() || "Learner Direct PDF Upload",
+        canonicalUrl: request.headers.get("x-upload-canonical-url") ?? undefined,
+        trustTier: validTier,
+        conflictNote: request.headers.get("x-upload-conflict-note") ?? undefined,
+        pdfBuffer: Buffer.from(arrayBuf),
+        synthesizeGoal:
+          (request.headers.get("x-upload-synthesize-goal") ?? "").toLowerCase() === "true",
+      });
+      return new Response(JSON.stringify(result), {
+        status: 200,
         headers: { "Content-Type": "application/json; charset=utf-8" },
       });
     }
+
+    let body: Record<string, unknown> = {};
+    const rawText = (await request.text()).trim();
+    if (Buffer.byteLength(rawText, "utf8") > ROUTE_MAX_BODY_BYTES) {
+      return new Response(
+        JSON.stringify({ error: "Payload Too Large: request body exceeds 1 MB limit." }),
+        {
+          status: 413,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+        }
+      );
+    }
+    if (rawText.length > 0) {
+      try {
+        const parsed = JSON.parse(rawText);
+        body =
+          parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>)
+            : {};
+      } catch {
+        return new Response(JSON.stringify({ error: "Invalid JSON request body." }), {
+          status: 400,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+        });
+      }
+    }
+    const { status, payload } = await dispatchWorkspaceAction(action, body, service, {
+      userId: resolvedUser.userId,
+      authMode: resolvedUser.authMode,
+    });
+    return new Response(JSON.stringify(payload), {
+      status,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  } catch (err) {
+    return routeErrorResponse(err);
   }
-  const { status, payload } = await dispatchWorkspaceAction(
-    action,
-    body,
-    getSharedWorkspaceService(),
-    { userId: resolvedUser.userId, authMode: resolvedUser.authMode }
-  );
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
-  });
 }
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ action: string }> | { action: string } }
 ): Promise<Response> {
-  const { action } = await Promise.resolve(context.params);
-  if (action !== "state") {
-    return new Response(
-      JSON.stringify({
-        error: "Method Not Allowed: state-mutating workspace actions require POST.",
-      }),
-      {
-        status: 405,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          Allow: "POST",
-        },
-      }
-    );
+  try {
+    const { action } = await Promise.resolve(context.params);
+    if (action !== "state") {
+      return new Response(
+        JSON.stringify({
+          error: "Method Not Allowed: state-mutating workspace actions require POST.",
+        }),
+        {
+          status: 405,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            Allow: "POST",
+          },
+        }
+      );
+    }
+    const service = getSharedWorkspaceService();
+    const resolvedUser = resolveRequestUser(request, {
+      defaultUserId: service.seeded.userId,
+    });
+    service.ensureUserWorkspace(resolvedUser.userId, resolvedUser.authProvider);
+    const url = new URL(request.url);
+    const goalId = url.searchParams.get("goalId") ?? undefined;
+    const { status, payload } = await dispatchWorkspaceAction(action, { goalId }, service, {
+      userId: resolvedUser.userId,
+      authMode: resolvedUser.authMode,
+    });
+    return new Response(JSON.stringify(payload), {
+      status,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  } catch (err) {
+    return routeErrorResponse(err);
   }
-  const resolvedUser = resolveRequestUser(request);
-  const url = new URL(request.url);
-  const goalId = url.searchParams.get("goalId") ?? undefined;
-  const { status, payload } = await dispatchWorkspaceAction(
-    action,
-    { goalId },
-    getSharedWorkspaceService(),
-    { userId: resolvedUser.userId, authMode: resolvedUser.authMode }
-  );
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
-  });
 }
