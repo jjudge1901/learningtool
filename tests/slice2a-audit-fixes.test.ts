@@ -20,7 +20,7 @@ import {
 import { extractTextFromPdfBuffer } from "../src/engine/source-pipeline.ts";
 import { GeminiLLMProvider } from "../src/lib/llm/gemini-provider.ts";
 import { handleWorkspaceHttpRequest } from "../src/server/app-server.ts";
-import { signHs256Jwt } from "../src/server/auth.ts";
+import { getActiveAuthMode, signHs256Jwt } from "../src/server/auth.ts";
 import { WorkspaceService } from "../src/server/workspace-service.ts";
 
 describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
@@ -862,5 +862,16 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       { authMode: "supabase_jwt", jwtSecret: "test-x13-secret" }
     );
     assert.equal(res.status, 401);
+  });
+
+  it("X14: getActiveAuthMode fails closed loudly on unrecognized AUTH_MODE values instead of silently falling back to local_uat", () => {
+    const prev = process.env.AUTH_MODE;
+    try {
+      process.env.AUTH_MODE = "supabase-jwt";
+      assert.throws(() => getActiveAuthMode(), /invalid AUTH_MODE/i);
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_MODE;
+      else process.env.AUTH_MODE = prev;
+    }
   });
 });

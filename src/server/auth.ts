@@ -146,7 +146,17 @@ export function getActiveAuthMode(override?: AuthMode): AuthMode {
   if (override) {
     return override;
   }
-  return process.env.AUTH_MODE === "supabase_jwt" ? "supabase_jwt" : "local_uat";
+  const raw = process.env.AUTH_MODE?.trim();
+  if (!raw || raw === "local_uat") {
+    return "local_uat";
+  }
+  if (raw === "supabase_jwt") {
+    return "supabase_jwt";
+  }
+  throw new AuthError(
+    500,
+    `Invalid AUTH_MODE value: expected 'local_uat' or 'supabase_jwt'.`
+  );
 }
 
 /**
