@@ -346,7 +346,8 @@ export class WorkspaceService {
   public getWorkspaceState(
     requestedGoalId?: string,
     userId?: string,
-    authModeOverride?: AuthMode
+    authModeOverride?: AuthMode,
+    options?: { includeSourceChunks?: boolean }
   ): WorkspaceViewModel {
     const activeUserId = this.ensureUserWorkspace(userId);
     const resolvedId = this.resolveGoalId(requestedGoalId, activeUserId);
@@ -551,28 +552,33 @@ export class WorkspaceService {
     );
 
     const activeSourceSetId = this.resolveSourceSetId(activeGoal.id);
+    const includeSourceChunks = options?.includeSourceChunks ?? true;
 
-    const chunkRows = this.store.db
-      .prepare(
-        `SELECT sc.id AS chunkId,
-                s.id AS sourceId,
-                s.title AS sourceTitle,
-                s.publisher AS publisher,
-                s.trust_tier AS trustTier,
-                COALESCE(ssm.context_role, 'learner_context') AS authorityJustification,
-                s.canonical_url AS canonicalUrl,
-                sc.section_heading AS sectionHeading,
-                sc.anchor_slug AS anchorSlug,
-                sc.content_markdown AS contentMarkdown,
-                COALESCE(ssm.conflict_note, '') AS conflictNote
-           FROM source_chunks sc
-           JOIN sources s ON s.id = sc.source_id
-           JOIN source_set_members ssm ON ssm.source_id = s.id AND ssm.source_set_id = ?
-          WHERE s.approval_status IN ('auto_accepted', 'approved')
-            AND s.user_id = ?
-          ORDER BY s.trust_tier ASC, sc.id ASC`
-      )
-      .all(activeSourceSetId, activeUserId) as Array<Omit<SourceChunkView, "directUrlWithAnchor">>;
+    const chunkRows = includeSourceChunks
+      ? (this.store.db
+          .prepare(
+            `SELECT sc.id AS chunkId,
+                    s.id AS sourceId,
+                    s.title AS sourceTitle,
+                    s.publisher AS publisher,
+                    s.trust_tier AS trustTier,
+                    COALESCE(ssm.context_role, 'learner_context') AS authorityJustification,
+                    s.canonical_url AS canonicalUrl,
+                    sc.section_heading AS sectionHeading,
+                    sc.anchor_slug AS anchorSlug,
+                    sc.content_markdown AS contentMarkdown,
+                    COALESCE(ssm.conflict_note, '') AS conflictNote
+               FROM source_chunks sc
+               JOIN sources s ON s.id = sc.source_id
+               JOIN source_set_members ssm ON ssm.source_id = s.id AND ssm.source_set_id = ?
+              WHERE s.approval_status IN ('auto_accepted', 'approved')
+                AND s.user_id = ?
+              ORDER BY s.trust_tier ASC, sc.id ASC`
+          )
+          .all(activeSourceSetId, activeUserId) as Array<
+          Omit<SourceChunkView, "directUrlWithAnchor">
+        >)
+      : [];
 
     const sourceChunks: SourceChunkView[] = chunkRows.map((ch) => ({
       ...ch,
@@ -898,7 +904,9 @@ export class WorkspaceService {
 
     return {
       turnResult,
-      workspace: this.getWorkspaceState(goalId, activeUserId),
+      workspace: this.getWorkspaceState(goalId, activeUserId, undefined, {
+        includeSourceChunks: false,
+      }),
     };
   }
 
@@ -957,7 +965,9 @@ export class WorkspaceService {
 
     return {
       savedNote,
-      workspace: this.getWorkspaceState(goalId, activeUserId),
+      workspace: this.getWorkspaceState(goalId, activeUserId, undefined, {
+        includeSourceChunks: false,
+      }),
     };
   }
 

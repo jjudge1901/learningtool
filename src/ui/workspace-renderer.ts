@@ -29,7 +29,7 @@ const TIER_LABELS: Record<number, string> = {
 };
 
 export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
-  const initialJson = JSON.stringify(vm).replace(/</g, "\\u003c");
+  const initialJson = JSON.stringify({ ...vm, sourceChunks: [] }).replace(/</g, "\\u003c");
 
   const goalOptionsHtml = vm.goals
     .map(

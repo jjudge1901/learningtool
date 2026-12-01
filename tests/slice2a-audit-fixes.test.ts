@@ -684,4 +684,38 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.equal(res.sources.length, 1);
     assert.equal(res.sources[0].title, "Rust Book Ownership");
   });
+
+  it("P10: SSR HTML does not duplicate sourceChunks into initial-workspace-state JSON and turn responses omit unused sourceChunks", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const marker = "UNIQUE_P10_CORPUS_MARKER_XYZ";
+    svc.uploadWorkspaceSource({
+      title: "Large Manual P10",
+      publisher: "Docs",
+      trustTier: 4,
+      rawText: `# Section 1\n${marker} body paragraph.`,
+    });
+
+    const htmlRes = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1/workspace/GOAL-GIT-PR-01"),
+      svc,
+      { authMode: "local_uat" }
+    );
+    const html = await htmlRes.text();
+    const stateMatch = html.match(
+      /<script id="initial-workspace-state" type="application\/json">([\s\S]*?)<\/script>/
+    );
+    assert.ok(stateMatch, "SSR HTML must contain initial-workspace-state script");
+    assert.equal(
+      stateMatch[1].includes(marker),
+      false,
+      "initial-workspace-state JSON must not duplicate sourceChunks corpus text"
+    );
+
+    const turnRes = await svc.submitWorkspaceTurn({
+      conceptId: "CON-BRANCH-ISOLATION",
+      criterionId: "CRIT-BRANCH-ISOLATION",
+      learnerUtterance: "Feature branches isolate commits from main.",
+    });
+    assert.equal(turnRes.workspace.sourceChunks.length, 0);
+  });
 });
