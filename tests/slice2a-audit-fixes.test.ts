@@ -830,4 +830,24 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       `Expected 1 batched embedTexts call for 3 Tavily sources, got ${embedCallCount}`
     );
   });
+
+  it("P13: schema.sql defines secondary indexes on hot multi-user/goal lookup columns (no full-table SCAN)", () => {
+    const svc = new WorkspaceService(":memory:");
+    const queries = [
+      `SELECT id FROM learning_goals WHERE user_id = 'USR-PRIMARY-01'`,
+      `SELECT id FROM sources WHERE user_id = 'USR-PRIMARY-01' AND content_hash = 'H'`,
+      `SELECT id FROM source_sets WHERE goal_id = 'GOAL-GIT-PR-01'`,
+      `SELECT id FROM learner_highlights_notes WHERE user_id = 'USR-PRIMARY-01'`,
+      `SELECT id FROM demonstration_criteria WHERE goal_id = 'GOAL-GIT-PR-01'`,
+      `SELECT id FROM capabilities WHERE goal_id = 'GOAL-GIT-PR-01'`,
+      `SELECT id FROM learner_state_snapshots WHERE user_id = 'USR-PRIMARY-01' AND goal_id = 'GOAL-GIT-PR-01'`,
+    ];
+    for (const q of queries) {
+      const plan = svc.store.db
+        .prepare(`EXPLAIN QUERY PLAN ${q}`)
+        .all() as Array<{ detail: string }>;
+      const detail = plan.map((p) => p.detail).join(" | ");
+      assert.match(detail, /USING.*INDEX/i, `Expected index lookup for [${q}], got: ${detail}`);
+    }
+  });
 });

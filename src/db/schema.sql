@@ -335,9 +335,16 @@ CREATE TABLE IF NOT EXISTS product_decision_log (
   implications TEXT NOT NULL
 );
 
--- 12. Secondary Foreign-Key & Lookup Indexes (P1 Audit Fix)
+-- 12. Secondary Foreign-Key & Lookup Indexes (P1 & P13 Audit Fixes)
 CREATE INDEX IF NOT EXISTS idx_source_chunks_source_id ON source_chunks(source_id);
 CREATE INDEX IF NOT EXISTS idx_activity_events_user_goal ON activity_events(user_id, goal_id);
 CREATE INDEX IF NOT EXISTS idx_evidence_obs_user_concept ON evidence_observations(user_id, concept_id);
 CREATE INDEX IF NOT EXISTS idx_evidence_obs_user_cap ON evidence_observations(user_id, capability_id);
 CREATE INDEX IF NOT EXISTS idx_route_revisions_goal_ver ON route_revisions(goal_id, route_version);
+CREATE INDEX IF NOT EXISTS idx_learning_goals_user_id ON learning_goals(user_id);
+CREATE INDEX IF NOT EXISTS idx_sources_user_hash ON sources(user_id, content_hash);
+CREATE INDEX IF NOT EXISTS idx_source_sets_goal_id ON source_sets(goal_id);
+CREATE INDEX IF NOT EXISTS idx_highlights_notes_user_id ON learner_highlights_notes(user_id);
+CREATE INDEX IF NOT EXISTS idx_demo_criteria_goal_id ON demonstration_criteria(goal_id);
+CREATE INDEX IF NOT EXISTS idx_capabilities_goal_id ON capabilities(goal_id);
+CREATE INDEX IF NOT EXISTS idx_state_snapshots_user_goal ON learner_state_snapshots(user_id, goal_id);
