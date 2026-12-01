@@ -281,4 +281,39 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     }
     assert.equal(uploadedIds.size, 3);
   });
+
+  it("C14: multi-user related goals, template defaults, and pre-claimed starter IDs avoid learning_goals.id PK collisions", async () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.ensureUserWorkspace("USR-UAT-01", "local_uat");
+    svc.ensureUserWorkspace("USR-UAT-02", "local_uat");
+
+    // 1. Both users create default related goal without collision
+    const rel1 = svc.createWorkspaceRelatedGoal({ userId: "USR-UAT-01" });
+    const rel2 = svc.createWorkspaceRelatedGoal({ userId: "USR-UAT-02" });
+    assert.notEqual(rel1.workspace.activeGoal.id, rel2.workspace.activeGoal.id);
+
+    // 2. Both users provision default GOAL-PYTHON-CLI-01 without collision
+    const tpl1 = await svc.createGoalWithSynthesis({
+      userId: "USR-UAT-01",
+      goalId: "GOAL-PYTHON-CLI-01",
+      templateId: "TEMPLATE-PYTHON-CLI",
+    });
+    const tpl2 = await svc.createGoalWithSynthesis({
+      userId: "USR-UAT-02",
+      goalId: "GOAL-PYTHON-CLI-01",
+      templateId: "TEMPLATE-PYTHON-CLI",
+    });
+    assert.notEqual(tpl1.creationResult.goalId, tpl2.creationResult.goalId);
+
+    // 3. Pre-claiming GOAL-GIT-USR-UAT-99 does not DoS USR-UAT-99 provisioning
+    await svc.createGoalWithSynthesis({
+      userId: "USR-UAT-01",
+      goalId: "GOAL-GIT-USR-UAT-99",
+      topic: "Preclaimed Goal",
+    });
+    const provisioned = svc.ensureUserWorkspace("USR-UAT-99", "local_uat");
+    assert.equal(provisioned, "USR-UAT-99");
+    const u99Vm = svc.getWorkspaceState(undefined, "USR-UAT-99");
+    assert.equal(u99Vm.user.id, "USR-UAT-99");
+  });
 });

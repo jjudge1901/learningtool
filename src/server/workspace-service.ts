@@ -243,6 +243,22 @@ export class WorkspaceService {
     }
   }
 
+  private allocateUniqueGoalId(requestedGoalId: string, activeUserId: string): string {
+    const checkStmt = this.store.db.prepare(`SELECT id FROM learning_goals WHERE id = ?`);
+    if (!checkStmt.get(requestedGoalId)) {
+      return requestedGoalId;
+    }
+    const base = `${requestedGoalId}-${activeUserId}`;
+    if (!checkStmt.get(base)) {
+      return base;
+    }
+    let attempt = 2;
+    while (checkStmt.get(`${base}-${attempt}`)) {
+      attempt++;
+    }
+    return `${base}-${attempt}`;
+  }
+
   public ensureUserWorkspace(
     userId?: string,
     authProvider: "local_uat" | "supabase_jwt" = "local_uat",
@@ -262,7 +278,7 @@ export class WorkspaceService {
     if (!existingGoal) {
       this.goalOrchestrator.conductGoalCreationInterview({
         userId: resolvedUserId,
-        goalId: `GOAL-GIT-${resolvedUserId}`,
+        goalId: this.allocateUniqueGoalId(`GOAL-GIT-${resolvedUserId}`, resolvedUserId),
         templateId: "TEMPLATE-PYTHON-CLI",
         title: `Git & Python Starter Workspace (${resolvedUserId})`,
         nowIso,
@@ -1002,17 +1018,21 @@ export class WorkspaceService {
   }) {
     const activeUserId = this.ensureUserWorkspace(params?.userId);
     const nowIso = params?.nowIso ?? new Date().toISOString();
-    const newGoalId = params?.newGoalId ?? "GOAL-DOC-PR-02";
+    const requestedGoalId = params?.newGoalId ?? "GOAL-DOC-PR-02";
     const existing = this.store.db
-      .prepare(`SELECT id FROM learning_goals WHERE id = ? AND user_id = ?`)
-      .get(newGoalId, activeUserId) as { id: string } | undefined;
+      .prepare(`SELECT id FROM learning_goals WHERE id IN (?, ?) AND user_id = ? LIMIT 1`)
+      .get(requestedGoalId, `${requestedGoalId}-${activeUserId}`, activeUserId) as
+      | { id: string }
+      | undefined;
 
     if (existing) {
       return {
         reuseSummary: null,
-        workspace: this.getWorkspaceState(newGoalId, activeUserId),
+        workspace: this.getWorkspaceState(existing.id, activeUserId),
       };
     }
+
+    const newGoalId = this.allocateUniqueGoalId(requestedGoalId, activeUserId);
 
     const reuseSummary = this.router.createRelatedGoalWithKnowledgeReuse({
       userId: activeUserId,
@@ -1102,7 +1122,10 @@ export class WorkspaceService {
     nowIso?: string;
   }) {
     const activeUserId = this.ensureUserWorkspace(params.userId);
-    const goalId = params.goalId ?? this.nextId("GOAL-CUSTOM");
+    const goalId = this.allocateUniqueGoalId(
+      params.goalId ?? this.nextId("GOAL-CUSTOM"),
+      activeUserId
+    );
     const nowIso = params.nowIso ?? new Date().toISOString();
     const creationResult = this.goalOrchestrator.conductGoalCreationInterview({
       userId: activeUserId,
@@ -1152,7 +1175,10 @@ export class WorkspaceService {
     nowIso?: string;
   }) {
     const activeUserId = this.ensureUserWorkspace(params.userId);
-    const goalId = params.goalId ?? this.nextId("GOAL-CUSTOM");
+    const goalId = this.allocateUniqueGoalId(
+      params.goalId ?? this.nextId("GOAL-CUSTOM"),
+      activeUserId
+    );
     const nowIso = params.nowIso ?? new Date().toISOString();
 
     const sourceExcerpts = params.rawSourceText?.trim()
