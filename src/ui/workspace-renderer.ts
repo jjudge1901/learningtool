@@ -999,6 +999,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         vm.authMode !== "supabase_jwt"
           ? `<label for="uat-user-selector" style="font-size:0.78rem; color:var(--text-muted);">Learner:</label>
              <select id="uat-user-selector" data-testid="uat-user-selector" style="padding:0.25rem 0.5rem; font-size:0.8rem;">
+               <option value="USR-PRIMARY-01" ${vm.user.id === "USR-PRIMARY-01" ? "selected" : ""}>USR-PRIMARY-01 (Seeded Default)</option>
                <option value="USR-UAT-01" ${vm.user.id === "USR-UAT-01" ? "selected" : ""}>USR-UAT-01 (Owner)</option>
                <option value="USR-UAT-02" ${vm.user.id === "USR-UAT-02" ? "selected" : ""}>USR-UAT-02 (Tester 2)</option>
                <option value="USR-UAT-03" ${vm.user.id === "USR-UAT-03" ? "selected" : ""}>USR-UAT-03 (Tester 3)</option>

@@ -1156,4 +1156,15 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     });
     assert.equal(pendingMap.size, 0, "reviewCandidateSource must evict reviewed entry from pendingConflictNotes");
   });
+
+  it("S14: #uat-user-selector includes seeded USR-PRIMARY-01 option so learners can switch back to the primary workspace", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const res = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1/workspace/GOAL-GIT-PR-01"),
+      svc,
+      { authMode: "local_uat" }
+    );
+    const html = await res.text();
+    assert.ok(html.includes('value="USR-PRIMARY-01"'));
+  });
 });
