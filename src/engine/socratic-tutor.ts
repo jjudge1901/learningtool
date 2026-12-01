@@ -19,7 +19,10 @@ import type {
   SubcheckEvaluationResult,
 } from "../lib/llm/provider.ts";
 import { CompetencyEngine, type CompetencyStateRecord } from "./competency.ts";
-import { normalizeVoiceTranscript } from "./source-pipeline.ts";
+import {
+  normalizeVoiceTranscript,
+  rankSourceChunksHybrid,
+} from "./source-pipeline.ts";
 import { SyllabusRouter, type SyllabusRouteState } from "./syllabus-router.ts";
 
 export interface InteractiveDiagramArtifact {
@@ -268,7 +271,7 @@ export class SocraticTutorEngine {
     });
 
     // Load scoped Source Set chunks and conflict notes (§20B, §21, §26.1)
-    const sourceChunks = this.store.db
+    const rawSourceChunks = this.store.db
       .prepare(
         `SELECT sc.id AS chunkId,
                 s.title AS sourceTitle,
@@ -277,24 +280,39 @@ export class SocraticTutorEngine {
                 s.canonical_url AS canonicalUrl,
                 sc.section_heading AS sectionHeading,
                 sc.anchor_slug AS anchorSlug,
-                sc.content_markdown AS contentMarkdown
+                sc.content_markdown AS contentMarkdown,
+                sc.embedding_json AS embeddingJson
            FROM source_chunks sc
            JOIN sources s ON s.id = sc.source_id
            JOIN source_set_members ssm ON ssm.source_id = s.id
           WHERE ssm.source_set_id = ?`
       )
-      .all(actRow.source_set_id) as SocraticTurnOutput["citations"] extends Array<infer _>
-      ? Array<{
-          chunkId: string;
-          sourceTitle: string;
-          publisher: string;
-          trustTier: number;
-          canonicalUrl: string;
-          sectionHeading: string;
-          anchorSlug: string;
-          contentMarkdown: string;
-        }>
-      : never;
+      .all(actRow.source_set_id) as Array<{
+      chunkId: string;
+      sourceTitle: string;
+      publisher: string;
+      trustTier: number;
+      canonicalUrl: string;
+      sectionHeading: string;
+      anchorSlug: string;
+      contentMarkdown: string;
+      embeddingJson: string | null;
+    }>;
+
+    // Hybrid semantic + lexical ranking when Source Set exceeds 6 chunks (`Slice 2A`)
+    let queryVector: number[] | undefined;
+    if (rawSourceChunks.length > 6 && this.llm.embedTexts) {
+      const vecs = await this.llm.embedTexts([
+        `${params.conceptId} ${requiredSubchecks.join(" ")} ${normalizedUtterance}`,
+      ]);
+      queryVector = vecs[0];
+    }
+    const sourceChunks = rankSourceChunksHybrid(
+      rawSourceChunks,
+      `${params.conceptId} ${requiredSubchecks.join(" ")} ${normalizedUtterance}`,
+      queryVector,
+      6
+    );
 
     const conflictRows = this.store.db
       .prepare(

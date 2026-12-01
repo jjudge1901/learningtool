@@ -13,10 +13,16 @@
 import {
   LEVEL_ORDER,
   detectCycles,
+  sanitizeDependencyEdges,
   type CompetencyLevel,
   type DependencyEdge,
   type LearningStore,
 } from "../db/store.ts";
+import {
+  DeterministicRubricProvider,
+  type GoalCurriculumSynthesisInput,
+  type LLMProvider,
+} from "../lib/llm/provider.ts";
 import { CompetencyEngine } from "./competency.ts";
 
 export interface ProposedConceptSpec {
@@ -46,12 +52,15 @@ export interface GoalInterviewInput {
   userId: string;
   goalId: string;
   templateId?: "TEMPLATE-PYTHON-CLI" | "TEMPLATE-AV-DSP-QSYS" | "TEMPLATE-PMI-PMP";
+  topic?: string;
   title?: string;
   outcomeStatement?: string;
   domainBackgroundNotesUpdate?: string;
   plannedSessionMinutes?: number;
   recommendedWeeklySessions?: number;
   targetDate?: string;
+  synthesisSource?: "template" | "custom" | "gemini_live" | "deterministic_fallback";
+  sourceExcerpts?: GoalCurriculumSynthesisInput["sourceExcerpts"];
   customConcepts?: ProposedConceptSpec[];
   customConceptEdges?: DependencyEdge[];
   customCapabilities?: ProposedCapabilitySpec[];
@@ -64,6 +73,8 @@ export interface GoalCreationResult {
   sourceSetId: string;
   title: string;
   outcomeStatement: string;
+  synthesisSource: string;
+  sanitizedDroppedEdgesCount: number;
   reusedConceptIds: string[];
   skippedFoundationalConceptIds: string[];
   remainingVerificationConceptIds: string[];
@@ -319,10 +330,99 @@ export const UAT_DOMAIN_TEMPLATES: Record<
 export class GoalOrchestrator {
   private readonly store: LearningStore;
   private readonly competencyEngine: CompetencyEngine;
+  private readonly llm: LLMProvider;
 
-  constructor(store: LearningStore, competencyEngine: CompetencyEngine) {
+  constructor(
+    store: LearningStore,
+    competencyEngine: CompetencyEngine,
+    llm: LLMProvider = new DeterministicRubricProvider()
+  ) {
     this.store = store;
     this.competencyEngine = competencyEngine;
+    this.llm = llm;
+  }
+
+  /**
+   * NotebookLM-style dynamic Goal Creation (`Slice 2A`):
+   * - If `templateId` or `customConcepts` is provided, delegates straight to `conductGoalCreationInterview`.
+   * - Otherwise synthesizes a custom, cycle-free curriculum DAG + binary grading sub-checks for ANY
+   *   arbitrary `topic` / `title` (optionally grounded in uploaded `sourceExcerpts`), runs deterministic
+   *   edge sanitization (`sanitizeDependencyEdges`) before `detectCycles`, and persists the goal.
+   */
+  public async synthesizeAndCreateGoal(
+    input: GoalInterviewInput
+  ): Promise<GoalCreationResult> {
+    if (input.templateId || (input.customConcepts && input.customConcepts.length > 0)) {
+      return this.conductGoalCreationInterview(input);
+    }
+
+    const topic = (input.topic ?? input.title ?? "").trim();
+    if (!topic) {
+      throw new Error(
+        "Goal creation requires a templateId, customConcepts, or a custom topic/title."
+      );
+    }
+
+    const userRow = this.store.db
+      .prepare(`SELECT domain_background_notes FROM users WHERE id = ?`)
+      .get(input.userId) as { domain_background_notes: string } | undefined;
+
+    const existingConceptCatalog = this.store.db
+      .prepare(`SELECT id, slug, title, canonical_domain AS domain FROM concepts ORDER BY id ASC`)
+      .all() as Array<{ id: string; slug: string; title: string; domain: string }>;
+
+    const synthesizer = this.llm.synthesizeGoalCurriculum
+      ? this.llm.synthesizeGoalCurriculum.bind(this.llm)
+      : new DeterministicRubricProvider().synthesizeGoalCurriculum.bind(
+          new DeterministicRubricProvider()
+        );
+
+    const synthesized = await synthesizer({
+      topic,
+      outcomeStatement: input.outcomeStatement,
+      userDomainBackground:
+        input.domainBackgroundNotesUpdate ?? userRow?.domain_background_notes ?? "",
+      sourceExcerpts: input.sourceExcerpts,
+      existingConceptCatalog,
+    });
+
+    // Sanitize edges BEFORE detectCycles (`Slice 2A` Pass 5 mitigation):
+    // strip self-loops, unknown node IDs, and duplicates deterministically.
+    const validConceptIds = new Set<string>([
+      ...existingConceptCatalog.map((c) => c.id),
+      ...synthesized.concepts.map((c) => c.id),
+    ]);
+    const conceptEdgeSan = sanitizeDependencyEdges(synthesized.conceptEdges, validConceptIds);
+
+    const validCapabilityIds = new Set<string>(synthesized.capabilities.map((c) => c.id));
+    const capEdgeSan = sanitizeDependencyEdges(synthesized.capabilityEdges, validCapabilityIds);
+
+    const sanitizedCapabilities: ProposedCapabilitySpec[] = synthesized.capabilities.map((cap) => {
+      const validBlocking = cap.blockingConceptIds.filter((cid) => validConceptIds.has(cid));
+      return {
+        ...cap,
+        blockingConceptIds:
+          validBlocking.length > 0
+            ? validBlocking
+            : synthesized.concepts.slice(0, 1).map((c) => c.id),
+      };
+    });
+
+    const result = this.conductGoalCreationInterview({
+      ...input,
+      title: input.title?.trim() || synthesized.title,
+      outcomeStatement: input.outcomeStatement?.trim() || synthesized.outcomeStatement,
+      synthesisSource: synthesized.synthesisSource,
+      customConcepts: synthesized.concepts,
+      customConceptEdges: conceptEdgeSan.sanitized,
+      customCapabilities: sanitizedCapabilities,
+      customCapabilityEdges: capEdgeSan.sanitized,
+    });
+
+    return {
+      ...result,
+      sanitizedDroppedEdgesCount: conceptEdgeSan.droppedCount + capEdgeSan.droppedCount,
+    };
   }
 
   /**
@@ -340,6 +440,8 @@ export class GoalOrchestrator {
       input.outcomeStatement ??
       template?.outcomeStatement ??
       "Demonstrate unaided proficiency across all goal capabilities.";
+    const synthesisSource =
+      input.synthesisSource ?? (input.templateId ? "template" : "custom");
 
     const concepts = input.customConcepts ?? template?.concepts ?? [];
     const conceptEdges = input.customConceptEdges ?? template?.conceptEdges ?? [];
@@ -365,8 +467,8 @@ export class GoalOrchestrator {
       this.store.db
         .prepare(
           `INSERT INTO learning_goals
-            (id, user_id, title, outcome_statement, target_date, status, template_source_goal_id, planned_session_minutes, recommended_weekly_sessions, created_at)
-           VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`
+            (id, user_id, title, outcome_statement, target_date, status, template_source_goal_id, synthesis_source, planned_session_minutes, recommended_weekly_sessions, created_at)
+           VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`
         )
         .run(
           input.goalId,
@@ -375,6 +477,7 @@ export class GoalOrchestrator {
           outcomeStatement,
           input.targetDate ?? "2026-12-31",
           input.templateId ?? null,
+          synthesisSource,
           input.plannedSessionMinutes ?? 25,
           input.recommendedWeeklySessions ?? 3,
           input.nowIso
@@ -408,21 +511,25 @@ export class GoalOrchestrator {
       const reusedConceptIds: string[] = [];
       const skippedFoundationalConceptIds: string[] = [];
       const remainingVerificationConceptIds: string[] = [];
+      const conceptIdMap = new Map<string, string>();
 
       for (const c of concepts) {
         const existingConcept = this.store.db
-          .prepare(`SELECT id FROM concepts WHERE id = ?`)
-          .get(c.id) as { id: string } | undefined;
+          .prepare(`SELECT id FROM concepts WHERE id = ? OR slug = ? LIMIT 1`)
+          .get(c.id, c.slug) as { id: string } | undefined;
+
+        const resolvedConceptId = existingConcept ? existingConcept.id : c.id;
+        conceptIdMap.set(c.id, resolvedConceptId);
 
         if (existingConcept) {
-          reusedConceptIds.push(c.id);
+          reusedConceptIds.push(resolvedConceptId);
         } else {
           this.store.db
             .prepare(
-              `INSERT INTO concepts (id, slug, title, description, canonical_domain)
+              `INSERT OR IGNORE INTO concepts (id, slug, title, description, canonical_domain)
                VALUES (?, ?, ?, ?, ?)`
             )
-            .run(c.id, c.slug, c.title, c.description, c.domain);
+            .run(resolvedConceptId, c.slug, c.title, c.description, c.domain);
         }
 
         this.store.db
@@ -430,7 +537,7 @@ export class GoalOrchestrator {
             `INSERT OR REPLACE INTO goal_concepts (goal_id, concept_id, target_competency_level)
              VALUES (?, ?, ?)`
           )
-          .run(input.goalId, c.id, c.targetLevel);
+          .run(input.goalId, resolvedConceptId, c.targetLevel);
 
         const existingCrit = this.store.db
           .prepare(`SELECT id, goal_id FROM demonstration_criteria WHERE id = ?`)
@@ -448,7 +555,7 @@ export class GoalOrchestrator {
           )
           .run(
             resolvedConceptCritId,
-            c.id,
+            resolvedConceptId,
             input.goalId,
             c.targetLevel,
             c.observableRubric,
@@ -458,7 +565,7 @@ export class GoalOrchestrator {
         const state = this.competencyEngine.getCompetencyState(
           input.userId,
           "concept",
-          c.id
+          resolvedConceptId
         );
 
         if (state.stateVersion === 0) {
@@ -469,23 +576,31 @@ export class GoalOrchestrator {
                VALUES (?, ?, 'concept', ?, 'unverified', 0, 0, '[]', ?, NULL, NULL, 1)`
             )
             .run(
-              `LCS-${input.userId}-${c.id}`,
+              `LCS-${input.userId}-${resolvedConceptId}`,
               input.userId,
-              c.id,
+              resolvedConceptId,
               JSON.stringify([resolvedConceptCritId])
             );
         }
 
         if (LEVEL_ORDER[state.currentLevel] >= LEVEL_ORDER["working_knowledge"]) {
-          skippedFoundationalConceptIds.push(c.id);
+          skippedFoundationalConceptIds.push(resolvedConceptId);
         } else {
-          remainingVerificationConceptIds.push(c.id);
+          remainingVerificationConceptIds.push(resolvedConceptId);
         }
       }
 
       // Add Concept Dependency edges (validates acyclic graph across entire shared Concept Graph!)
       for (const edge of conceptEdges) {
-        this.store.addConceptDependency(edge);
+        const mappedParent = conceptIdMap.get(edge.parentId) ?? edge.parentId;
+        const mappedPrereq = conceptIdMap.get(edge.prerequisiteId) ?? edge.prerequisiteId;
+        if (mappedParent !== mappedPrereq) {
+          this.store.addConceptDependency({
+            ...edge,
+            parentId: mappedParent,
+            prerequisiteId: mappedPrereq,
+          });
+        }
       }
 
       // Add Capabilities & Capability Criteria (namespacing IDs if template is provisioned more than once)
@@ -516,13 +631,14 @@ export class GoalOrchestrator {
           .run(resolvedCapId, input.goalId, cap.title, cap.actionDescription, cap.sequenceOrder);
 
         for (const bcId of cap.blockingConceptIds) {
+          const mappedBcId = conceptIdMap.get(bcId) ?? bcId;
           this.store.db
             .prepare(
               `INSERT OR REPLACE INTO capability_concepts
                 (capability_id, concept_id, is_blocking, required_concept_level)
                VALUES (?, ?, 1, 'working_knowledge')`
             )
-            .run(resolvedCapId, bcId);
+            .run(resolvedCapId, mappedBcId);
         }
 
         this.store.db
@@ -632,6 +748,8 @@ export class GoalOrchestrator {
         sourceSetId,
         title,
         outcomeStatement,
+        synthesisSource,
+        sanitizedDroppedEdgesCount: 0,
         reusedConceptIds,
         skippedFoundationalConceptIds,
         remainingVerificationConceptIds,

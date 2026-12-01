@@ -990,6 +990,21 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       </select>
     </div>
     <div class="header-right">
+      ${
+        vm.authMode !== "supabase_jwt"
+          ? `<label for="uat-user-selector" style="font-size:0.78rem; color:var(--text-muted);">Learner:</label>
+             <select id="uat-user-selector" data-testid="uat-user-selector" style="padding:0.25rem 0.5rem; font-size:0.8rem;">
+               <option value="USR-UAT-01" ${vm.user.id === "USR-UAT-01" ? "selected" : ""}>USR-UAT-01 (Owner)</option>
+               <option value="USR-UAT-02" ${vm.user.id === "USR-UAT-02" ? "selected" : ""}>USR-UAT-02 (Tester 2)</option>
+               <option value="USR-UAT-03" ${vm.user.id === "USR-UAT-03" ? "selected" : ""}>USR-UAT-03 (Tester 3)</option>
+             </select>`
+          : ""
+      }
+      <a id="btn-report-uat-issue" class="status-pill" data-testid="btn-report-uat-issue"
+        href="${escapeHtml(vm.bugReportUrl ?? "https://forms.office.com/r/learningtool-uat-feedback")}"
+        target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+        Report UAT Issue (§34)
+      </a>
       <span id="pill-session-budget" class="status-pill" data-testid="pill-session-budget">
         Session Budget: ${vm.activeGoal.plannedSessionMinutes}m
       </span>
@@ -1105,7 +1120,10 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       <div id="left-panel-newgoal" class="subtab-panel tab-hidden" data-pane-group="left">
         <h3>Create New Learning Goal (§4 / §33 Templates)</h3>
         <form id="goal-interview-form" class="composer-box" data-testid="goal-interview-form">
-          <label for="interview-template-id" style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:0.3rem;">Select Curriculum Template:</label>
+          <label for="interview-custom-topic" style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:0.3rem;">Custom Topic (Learn Anything — NotebookLM-Style):</label>
+          <input type="text" id="interview-custom-topic" data-testid="interview-custom-topic"
+            style="width:100%; margin-bottom:0.55rem;" placeholder="e.g. Kubernetes Pod Networking, Q-SYS AEC, SQLite WAL..." />
+          <label for="interview-template-id" style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:0.3rem;">Or Select Curriculum Template:</label>
           <select id="interview-template-id" data-testid="interview-template-id" style="width:100%; margin-bottom:0.55rem;">
             <option value="TEMPLATE-PYTHON-CLI">Python CLI &amp; Automation Scripting</option>
             <option value="TEMPLATE-AV-DSP-QSYS">AVIXA CTS-D &amp; Q-SYS / Crestron Audio-DSP</option>
@@ -1923,12 +1941,28 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
         }
       });
 
+      const uatUserSel = document.getElementById("uat-user-selector");
+      if (uatUserSel) {
+        uatUserSel.addEventListener("change", (ev) => {
+          const nextUser = encodeURIComponent(ev.target.value);
+          window.location.href = "/workspace?user=" + nextUser;
+        });
+      }
+
       document.getElementById("goal-interview-form").addEventListener("submit", async (ev) => {
         ev.preventDefault();
-        const data = await postJson("/api/workspace/create-goal", {
-          goalId: document.getElementById("interview-goal-id").value,
-          templateId: document.getElementById("interview-template-id").value,
-        });
+        const customTopicEl = document.getElementById("interview-custom-topic");
+        const customTopic = customTopicEl ? customTopicEl.value.trim() : "";
+        const payload = customTopic
+          ? {
+              topic: customTopic,
+              goalId: document.getElementById("interview-goal-id").value || undefined,
+            }
+          : {
+              goalId: document.getElementById("interview-goal-id").value,
+              templateId: document.getElementById("interview-template-id").value,
+            };
+        const data = await postJson("/api/workspace/create-goal", payload);
         window.location.href = "/workspace/" + data.workspace.activeGoal.id;
       });
 

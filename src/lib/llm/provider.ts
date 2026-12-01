@@ -72,8 +72,115 @@ export interface SocraticTurnOutput {
   socraticStage: SocraticTurnInput["socraticStage"];
   revealedFullSolution: boolean;
   citations: CitationMarker[];
-   surfacedConflictNote: string | null;
+  surfacedConflictNote: string | null;
   latencyMs: number;
+}
+
+export interface GoalCurriculumSynthesisInput {
+  topic: string;
+  outcomeStatement?: string;
+  userDomainBackground?: string;
+  sourceExcerpts?: Array<{
+    title: string;
+    sectionHeading: string;
+    contentMarkdown: string;
+  }>;
+  existingConceptCatalog?: Array<{
+    id: string;
+    slug: string;
+    title: string;
+    domain: string;
+  }>;
+}
+
+export interface SynthesizedConceptNode {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  domain: string;
+  targetLevel: "awareness" | "working_knowledge" | "proficiency" | "mastery";
+  criterionId: string;
+  observableRubric: string;
+  binarySubchecks: string[];
+}
+
+export interface SynthesizedCapabilityNode {
+  id: string;
+  title: string;
+  actionDescription: string;
+  sequenceOrder: number;
+  blockingConceptIds: string[];
+  criterionId: string;
+  observableRubric: string;
+  binarySubchecks: string[];
+}
+
+export interface SynthesizedDependencyEdge {
+  parentId: string;
+  prerequisiteId: string;
+  isBlocking: boolean;
+  requiredLevel: "awareness" | "working_knowledge" | "proficiency" | "mastery";
+}
+
+export interface SynthesizedGoalCurriculum {
+  title: string;
+  outcomeStatement: string;
+  domain: string;
+  synthesisSource: "gemini_live" | "deterministic_fallback";
+  concepts: SynthesizedConceptNode[];
+  conceptEdges: SynthesizedDependencyEdge[];
+  capabilities: SynthesizedCapabilityNode[];
+  capabilityEdges: SynthesizedDependencyEdge[];
+}
+
+/**
+ * Computes a deterministic, normalized fixed-dimension feature-hashing embedding vector
+ * from text tokens (used as an offline fallback when Gemini `text-embedding-004` is unavailable).
+ */
+export function computeDeterministicEmbedding(text: string, dims = 64): number[] {
+  const vec = new Array<number>(dims).fill(0);
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+
+  for (const tok of tokens) {
+    let hash = 2166136261;
+    for (let i = 0; i < tok.length; i++) {
+      hash ^= tok.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const idx = Math.abs(hash) % dims;
+    const sign = (hash & 1) === 0 ? 1 : -1;
+    vec[idx] += sign;
+  }
+
+  const norm = Math.sqrt(vec.reduce((acc, v) => acc + v * v, 0));
+  if (norm === 0) {
+    return vec;
+  }
+  return vec.map((v) => Number((v / norm).toFixed(6)));
+}
+
+/**
+ * Cosine similarity between two equal-length numeric embedding vectors (`[-1, 1]`).
+ */
+export function cosineSimilarity(a: number[], b: number[]): number {
+  if (a.length === 0 || a.length !== b.length) {
+    return 0;
+  }
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom === 0 ? 0 : dot / denom;
 }
 
 export interface LLMProvider {
@@ -85,6 +192,12 @@ export interface LLMProvider {
   }): Promise<SubcheckEvaluationResult>;
 
   generateSocraticTurn(input: SocraticTurnInput): Promise<SocraticTurnOutput>;
+
+  synthesizeGoalCurriculum?(
+    input: GoalCurriculumSynthesisInput
+  ): Promise<SynthesizedGoalCurriculum>;
+
+  embedTexts?(texts: string[]): Promise<number[][]>;
 }
 
 /**
@@ -292,5 +405,198 @@ export class DeterministicRubricProvider implements LLMProvider {
       surfacedConflictNote,
       latencyMs,
     };
+  }
+
+  /**
+   * NotebookLM-style deterministic curriculum synthesizer (`Slice 2A` fallback when GEMINI_API_KEY is unset).
+   * Synthesizes a valid, cycle-free 4-concept + 2-capability progression for ANY arbitrary topic,
+   * incorporating uploaded source section headings when provided and reusing matching existing concepts.
+   */
+  public async synthesizeGoalCurriculum(
+    input: GoalCurriculumSynthesisInput
+  ): Promise<SynthesizedGoalCurriculum> {
+    const cleanTopic = input.topic.trim() || "Custom Technical Domain";
+    const slugBase =
+      cleanTopic
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 28) || "custom_topic";
+    const idPrefix = slugBase.toUpperCase().replace(/[^A-Z0-9]+/g, "-").slice(0, 18);
+
+    const excerpts = input.sourceExcerpts ?? [];
+    const existingCatalog = input.existingConceptCatalog ?? [];
+
+    // Reuse any existing account-wide concept whose domain or title strongly matches the topic
+    const topicWords = new Set(
+      cleanTopic
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 3)
+    );
+    const matchedExisting = existingCatalog.find((c) => {
+      const hay = `${c.title} ${c.domain} ${c.slug}`.toLowerCase();
+      return Array.from(topicWords).some((w) => hay.includes(w));
+    });
+
+    const conceptSpecs: SynthesizedConceptNode[] = [];
+
+    if (excerpts.length >= 2) {
+      // Ground concepts directly in uploaded document headings (NotebookLM-style synthesis)
+      const picked = excerpts.slice(0, 4);
+      picked.forEach((ex, idx) => {
+        const headingSlug =
+          ex.sectionHeading
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "_")
+            .replace(/^_+|_+$/g, "")
+            .slice(0, 24) || `section_${idx + 1}`;
+        const cid = `CON-${idPrefix}-S${idx + 1}`;
+        const snippet = ex.contentMarkdown.replace(/\s+/g, " ").trim().slice(0, 140);
+        conceptSpecs.push({
+          id: cid,
+          slug: `${slugBase}_${headingSlug}_${idx + 1}`,
+          title: ex.sectionHeading,
+          description: snippet || `Core principles of ${ex.sectionHeading} from ${ex.title}.`,
+          domain: slugBase,
+          targetLevel: idx < 2 ? "working_knowledge" : "proficiency",
+          criterionId: `CRIT-${idPrefix}-S${idx + 1}`,
+          observableRubric: `Explain and apply "${ex.sectionHeading}" in your own words grounded in ${ex.title}.`,
+          binarySubchecks: [
+            `explains_core_mechanism_of_${headingSlug}`,
+            `applies_${headingSlug}_without_hints`,
+          ],
+        });
+      });
+    } else {
+      // Synthesize a 4-stage acyclic concept progression for any arbitrary subject
+      const stages: Array<{
+        suffix: string;
+        title: string;
+        desc: string;
+        targetLevel: SynthesizedConceptNode["targetLevel"];
+        subchecks: string[];
+      }> = [
+        {
+          suffix: "FOUNDATIONS",
+          title: `${cleanTopic}: Core Mental Model & Architecture`,
+          desc: `Core components, boundaries, and foundational mental model of ${cleanTopic}.`,
+          targetLevel: "working_knowledge",
+          subchecks: [`defines_core_components_${slugBase}`, `explains_primary_purpose_${slugBase}`],
+        },
+        {
+          suffix: "WORKFLOW",
+          title: `${cleanTopic}: Operational Mechanics & Workflow`,
+          desc: `Step-by-step operational behavior and state transitions inside ${cleanTopic}.`,
+          targetLevel: "working_knowledge",
+          subchecks: [`traces_state_flow_${slugBase}`, `identifies_preconditions_${slugBase}`],
+        },
+        {
+          suffix: "FAILURE-MODES",
+          title: `${cleanTopic}: Edge Cases, Failure Modes & Trade-Offs`,
+          desc: `Common misconceptions, pitfalls, and engineering trade-offs when operating ${cleanTopic}.`,
+          targetLevel: "proficiency",
+          subchecks: [`diagnoses_failure_mode_${slugBase}`, `contrasts_tradeoffs_${slugBase}`],
+        },
+        {
+          suffix: "VERIFICATION",
+          title: `${cleanTopic}: End-to-End Verification & Production Hardening`,
+          desc: `Validating real-world outputs and preventing regressions in ${cleanTopic}.`,
+          targetLevel: "proficiency",
+          subchecks: [`designs_verification_check_${slugBase}`, `applies_safe_rollback_${slugBase}`],
+        },
+      ];
+
+      stages.forEach((st, idx) => {
+        conceptSpecs.push({
+          id: `CON-${idPrefix}-${idx + 1}-${st.suffix}`,
+          slug: `${slugBase}_${st.suffix.toLowerCase()}`,
+          title: st.title,
+          description: st.desc,
+          domain: slugBase,
+          targetLevel: st.targetLevel,
+          criterionId: `CRIT-${idPrefix}-${idx + 1}`,
+          observableRubric: `Demonstrate unaided understanding of ${st.title} with concrete reasoning.`,
+          binarySubchecks: st.subchecks,
+        });
+      });
+    }
+
+    if (matchedExisting && !conceptSpecs.some((c) => c.id === matchedExisting.id)) {
+      conceptSpecs.unshift({
+        id: matchedExisting.id,
+        slug: matchedExisting.slug,
+        title: matchedExisting.title,
+        description: `Reused cross-goal prerequisite concept (${matchedExisting.title}).`,
+        domain: matchedExisting.domain,
+        targetLevel: "working_knowledge",
+        criterionId: `CRIT-${idPrefix}-REUSE-${matchedExisting.id}`,
+        observableRubric: `Apply prior verified knowledge of ${matchedExisting.title} inside ${cleanTopic}.`,
+        binarySubchecks: [`transfers_prior_${matchedExisting.slug}_knowledge`],
+      });
+    }
+
+    // Build strictly acyclic sequential prerequisite chain
+    const conceptEdges: SynthesizedDependencyEdge[] = [];
+    for (let i = 1; i < conceptSpecs.length; i++) {
+      conceptEdges.push({
+        parentId: conceptSpecs[i].id,
+        prerequisiteId: conceptSpecs[i - 1].id,
+        isBlocking: true,
+        requiredLevel: "working_knowledge",
+      });
+    }
+
+    const firstHalfIds = conceptSpecs.slice(0, Math.ceil(conceptSpecs.length / 2)).map((c) => c.id);
+    const secondHalfIds = conceptSpecs.slice(Math.ceil(conceptSpecs.length / 2)).map((c) => c.id);
+
+    const capabilities: SynthesizedCapabilityNode[] = [
+      {
+        id: `CAP-${idPrefix}-CORE`,
+        title: `Execute Core ${cleanTopic} Workflow`,
+        actionDescription: `Apply foundational mechanics of ${cleanTopic} cleanly on a realistic scenario.`,
+        sequenceOrder: 1,
+        blockingConceptIds: firstHalfIds,
+        criterionId: `CRIT-CAP-${idPrefix}-CORE`,
+        observableRubric: `Complete a core ${cleanTopic} workflow unaided without skipping foundational checks.`,
+        binarySubchecks: [`executes_core_${slugBase}_steps`, `verifies_baseline_state_${slugBase}`],
+      },
+      {
+        id: `CAP-${idPrefix}-DIAGNOSE`,
+        title: `Diagnose & Harden ${cleanTopic} Under Real-World Failure`,
+        actionDescription: `Identify edge-case failures, justify trade-offs, and recover safely in ${cleanTopic}.`,
+        sequenceOrder: 2,
+        blockingConceptIds: secondHalfIds.length > 0 ? secondHalfIds : firstHalfIds,
+        criterionId: `CRIT-CAP-${idPrefix}-DIAGNOSE`,
+        observableRubric: `Troubleshoot a multi-factor failure scenario in ${cleanTopic} and validate the recovery.`,
+        binarySubchecks: [`isolates_root_cause_${slugBase}`, `validates_safe_recovery_${slugBase}`],
+      },
+    ];
+
+    const capabilityEdges: SynthesizedDependencyEdge[] = [
+      {
+        parentId: capabilities[1].id,
+        prerequisiteId: capabilities[0].id,
+        isBlocking: true,
+        requiredLevel: "working_knowledge",
+      },
+    ];
+
+    return {
+      title: cleanTopic,
+      outcomeStatement:
+        input.outcomeStatement?.trim() ||
+        `Demonstrate unaided, source-grounded mastery of ${cleanTopic} across core workflows and real-world troubleshooting.`,
+      domain: slugBase,
+      synthesisSource: "deterministic_fallback",
+      concepts: conceptSpecs,
+      conceptEdges,
+      capabilities,
+      capabilityEdges,
+    };
+  }
+
+  public async embedTexts(texts: string[]): Promise<number[][]> {
+    return texts.map((t) => computeDeterministicEmbedding(t, 64));
   }
 }

@@ -12,7 +12,13 @@
  */
 
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 import type { LearningStore } from "../db/store.ts";
+import {
+  computeDeterministicEmbedding,
+  cosineSimilarity,
+  type LLMProvider,
+} from "../lib/llm/provider.ts";
 
 export interface DirectUploadInput {
   userId: string;
@@ -118,6 +124,233 @@ export function normalizeVoiceTranscript(rawTranscript: string): string {
     .replace(/\bgit\s+dash\s+([a-z])\b/gi, "git -$1")
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+function unescapePdfLiteral(raw: string): string {
+  return raw
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\r")
+    .replace(/\\t/g, "\t")
+    .replace(/\\\(/g, "(")
+    .replace(/\\\)/g, ")")
+    .replace(/\\\\/g, "\\")
+    .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)));
+}
+
+function extractTextFromPdfContentStream(streamText: string): string[] {
+  const lines: string[] = [];
+  // Extract Tj single-string and TJ array-of-strings text operators inside BT..ET or standalone
+  const tjArrayRegex = /\[((?:[^\]\\]|\\.)*)\]\s*TJ/g;
+  const tjSingleRegex = /\(((?:[^)\\]|\\.)*)\)\s*Tj/g;
+
+  const combinedRegex = /\[((?:[^\]\\]|\\.)*)\]\s*TJ|\(((?:[^)\\]|\\.)*)\)\s*Tj/g;
+  let match: RegExpExecArray | null;
+  while ((match = combinedRegex.exec(streamText)) !== null) {
+    if (match[1] !== undefined) {
+      const inner = match[1];
+      let assembled = "";
+      const strRe = /\(((?:[^)\\]|\\.)*)\)/g;
+      let sm: RegExpExecArray | null;
+      while ((sm = strRe.exec(inner)) !== null) {
+        assembled += unescapePdfLiteral(sm[1]);
+      }
+      if (assembled.trim().length > 0) {
+        lines.push(assembled.trim());
+      }
+    } else if (match[2] !== undefined) {
+      const val = unescapePdfLiteral(match[2]).trim();
+      if (val.length > 0) {
+        lines.push(val);
+      }
+    }
+  }
+  void tjArrayRegex;
+  void tjSingleRegex;
+  return lines;
+}
+
+/**
+ * Extracts readable text and headings from a raw binary `application/pdf` buffer (`Slice 2A`)
+ * using only Node 24's standard library (`node:zlib` for `/FlateDecode` streams).
+ * Validates the `%PDF-` header loudly before parsing.
+ */
+export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
+  if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.byteLength < 5) {
+    throw new Error("Invalid PDF binary: empty or truncated buffer.");
+  }
+  const headerSlice = pdfBuffer.subarray(0, 1024).toString("latin1");
+  if (!headerSlice.includes("%PDF-")) {
+    throw new Error("Invalid PDF binary: missing %PDF- header.");
+  }
+
+  const latin = pdfBuffer.toString("latin1");
+  const extractedLines: string[] = [];
+
+  // Scan all `stream ... endstream` blocks and inflate /FlateDecode where applicable
+  const streamRe = /stream\r?\n([\s\S]*?)\r?\n?endstream/g;
+  let match: RegExpExecArray | null;
+  while ((match = streamRe.exec(latin)) !== null) {
+    const rawStreamBytes = Buffer.from(match[1], "latin1");
+    let decoded = match[1];
+    try {
+      const inflated = zlib.inflateSync(rawStreamBytes);
+      decoded = inflated.toString("utf8");
+    } catch {
+      // Not zlib-compressed (uncompressed PDF content stream) — parse as-is
+    }
+    const streamLines = extractTextFromPdfContentStream(decoded);
+    extractedLines.push(...streamLines);
+  }
+
+  // Fallback for minimalist PDFs with direct Tj operators outside stream markers
+  if (extractedLines.length === 0) {
+    extractedLines.push(...extractTextFromPdfContentStream(latin));
+  }
+
+  // Promote obvious Section / Chapter headings into Markdown headings for `#anchor` chunking
+  const formatted = extractedLines.map((line) => {
+    if (/^#{1,3}\s+/.test(line)) {
+      return line;
+    }
+    if (/^(?:Section|Chapter|Part|Module)\s+\d+[:.\-\s]/i.test(line)) {
+      return `# ${line}`;
+    }
+    return line;
+  });
+
+  const text = formatted.join("\n").trim();
+  if (text.length === 0) {
+    throw new Error(
+      "No extractable text found in PDF binary (scanned image-only PDFs require OCR, which is outside V1 scope)."
+    );
+  }
+  return text;
+}
+
+/**
+ * Classifies a web URL into Spec §18 Trust Tiers (`1` Official Standards/Docs, `2` Maintainer/Org,
+ * `3` Community/Blog requiring learner approval).
+ */
+export function classifyUrlTrustTier(rawUrl: string): 1 | 2 | 3 {
+  let host = "";
+  try {
+    host = new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return 3;
+  }
+
+  const tier1Hosts = [
+    "docs.github.com",
+    "git-scm.com",
+    "docs.python.org",
+    "developer.mozilla.org",
+    "q-syshelp.qsc.com",
+    "www.pmi.org",
+    "pmi.org",
+    "www.avixa.org",
+    "avixa.org",
+    "www.rfc-editor.org",
+    "rfc-editor.org",
+    "kubernetes.io",
+    "www.sqlite.org",
+    "sqlite.org",
+    "www.postgresql.org",
+    "postgresql.org",
+    "nodejs.org",
+    "docs.crestron.com",
+  ];
+  if (
+    tier1Hosts.includes(host) ||
+    host.endsWith(".gov") ||
+    host.endsWith(".edu") ||
+    host.startsWith("docs.")
+  ) {
+    return 1;
+  }
+
+  const tier2Hosts = [
+    "github.com",
+    "learn.microsoft.com",
+    "cloud.google.com",
+    "aws.amazon.com",
+    "supabase.com",
+    "nextjs.org",
+    "react.dev",
+  ];
+  if (tier2Hosts.some((h) => host === h || host.endsWith(`.${h}`))) {
+    return 2;
+  }
+
+  return 3;
+}
+
+export interface RankableSourceChunk {
+  chunkId: string;
+  sourceTitle: string;
+  publisher: string;
+  trustTier: number;
+  canonicalUrl: string;
+  sectionHeading: string;
+  anchorSlug: string;
+  contentMarkdown: string;
+  embeddingJson?: string | null;
+}
+
+/**
+ * Hybrid semantic (cosine similarity on `embeddingJson`) + lexical keyword ranking (`Slice 2A`).
+ */
+export function rankSourceChunksHybrid<T extends RankableSourceChunk>(
+  chunks: T[],
+  queryText: string,
+  queryVector?: number[],
+  topK = 6
+): T[] {
+  if (chunks.length <= topK) {
+    return chunks;
+  }
+  const qVec = queryVector ?? computeDeterministicEmbedding(queryText, 64);
+  const queryTerms = new Set(
+    queryText
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, " ")
+      .split(/\s+/)
+      .filter((t) => t.length >= 3)
+  );
+
+  const scored = chunks.map((chunk) => {
+    const chunkText = `${chunk.sourceTitle} ${chunk.sectionHeading} ${chunk.contentMarkdown}`.toLowerCase();
+    let lexicalHits = 0;
+    for (const term of queryTerms) {
+      if (chunkText.includes(term)) {
+        lexicalHits++;
+      }
+    }
+    const lexicalScore = queryTerms.size > 0 ? lexicalHits / queryTerms.size : 0;
+
+    let chunkVec: number[] | null = null;
+    if (chunk.embeddingJson) {
+      try {
+        const parsed = JSON.parse(chunk.embeddingJson);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          chunkVec = parsed as number[];
+        }
+      } catch {
+        chunkVec = null;
+      }
+    }
+    if (!chunkVec) {
+      chunkVec = computeDeterministicEmbedding(chunkText, qVec.length);
+    }
+
+    const semanticScore =
+      chunkVec.length === qVec.length ? Math.max(0, cosineSimilarity(qVec, chunkVec)) : 0;
+    const tierBonus = chunk.trustTier === 1 ? 0.05 : chunk.trustTier === 2 ? 0.02 : 0;
+    const combinedScore = semanticScore * 0.65 + lexicalScore * 0.35 + tierBonus;
+    return { chunk, combinedScore };
+  });
+
+  scored.sort((a, b) => b.combinedScore - a.combinedScore);
+  return scored.slice(0, topK).map((s) => s.chunk);
 }
 
 export class SourceAcquisitionPipeline {
@@ -227,16 +460,21 @@ export class SourceAcquisitionPipeline {
 
         const parsedChunks = chunkDocumentByHeadings(input.rawText, input.title);
         const insertChunk = this.store.db.prepare(
-          `INSERT INTO source_chunks (id, source_id, section_heading, anchor_slug, content_markdown)
-           VALUES (?, ?, ?, ?, ?)`
+          `INSERT INTO source_chunks (id, source_id, section_heading, anchor_slug, content_markdown, embedding_json)
+           VALUES (?, ?, ?, ?, ?, ?)`
         );
         parsedChunks.forEach((ch, idx) => {
+          const fallbackVec = computeDeterministicEmbedding(
+            `${input.title} ${ch.sectionHeading} ${ch.contentMarkdown}`,
+            64
+          );
           insertChunk.run(
             `CHK-${sourceId}-${idx + 1}`,
             sourceId,
             ch.sectionHeading,
             ch.anchorSlug,
-            ch.contentMarkdown
+            ch.contentMarkdown,
+            JSON.stringify(fallbackVec)
           );
         });
       }
@@ -406,7 +644,7 @@ export class SourceAcquisitionPipeline {
               },
             ];
 
-    return catalog.map((item) =>
+      return catalog.map((item) =>
       this.ingestDirectUpload({
         ...item,
         userId: params.userId,
@@ -415,5 +653,189 @@ export class SourceAcquisitionPipeline {
         nowIso: params.nowIso,
       })
     );
+  }
+
+  /**
+   * Computes and stores semantic embeddings (`llm.embedTexts` in `<=100`-chunk batches)
+   * on all chunks belonging to `sourceId`.
+   */
+  public async computeAndStoreEmbeddingsForSource(
+    sourceId: string,
+    llm?: LLMProvider
+  ): Promise<number> {
+    if (!llm?.embedTexts) {
+      return 0;
+    }
+    const rows = this.store.db
+      .prepare(
+        `SELECT sc.id, s.title, sc.section_heading, sc.content_markdown
+           FROM source_chunks sc
+           JOIN sources s ON s.id = sc.source_id
+          WHERE sc.source_id = ?
+          ORDER BY sc.id ASC`
+      )
+      .all(sourceId) as Array<{
+      id: string;
+      title: string;
+      section_heading: string;
+      content_markdown: string;
+    }>;
+
+    if (rows.length === 0) {
+      return 0;
+    }
+
+    const texts = rows.map((r) => `${r.title}\n${r.section_heading}\n${r.content_markdown}`);
+    const vectors = await llm.embedTexts(texts);
+
+    this.store.transaction(() => {
+      const updateStmt = this.store.db.prepare(
+        `UPDATE source_chunks SET embedding_json = ? WHERE id = ?`
+      );
+      rows.forEach((row, idx) => {
+        if (vectors[idx]) {
+          updateStmt.run(JSON.stringify(vectors[idx]), row.id);
+        }
+      });
+    });
+
+    return rows.length;
+  }
+
+  /**
+   * Raw binary `application/pdf` ingestion (`Slice 2A` — avoids 100 MB Base64-in-JSON OOM).
+   * Extracts text via `extractTextFromPdfBuffer`, chunks with `#anchor` slugs, deduplicates via SHA-256,
+   * and computes batched embeddings when `llm` is provided.
+   */
+  public async ingestPdfBinaryUpload(
+    input: Omit<DirectUploadInput, "rawText"> & { pdfBuffer: Buffer },
+    llm?: LLMProvider
+  ): Promise<IngestedSourceSummary> {
+    const rawText = extractTextFromPdfBuffer(input.pdfBuffer);
+    const summary = this.ingestDirectUpload({
+      ...input,
+      rawText,
+    });
+    if (!summary.deduplicatedExisting && llm) {
+      await this.computeAndStoreEmbeddingsForSource(summary.sourceId, llm);
+    }
+    return summary;
+  }
+
+  /**
+   * Live Tavily Search API discovery (`Slice 2A`) with domain Tier 1-3 classification,
+   * Google Search redirect URL blocking (`0.37-0.38`), Tier 3 `pending_learner` gating (§19),
+   * and automatic offline fallback to `discoverPrimarySourcesForDomain` when `TAVILY_API_KEY` is unset.
+   */
+  public async discoverPrimarySourcesWithTavily(
+    params: {
+      userId: string;
+      goalId: string;
+      sourceSetId: string;
+      domainQuery: string;
+      nowIso: string;
+    },
+    options: {
+      tavilyApiKey?: string;
+      fetchFn?: typeof fetch;
+      llm?: LLMProvider;
+      fallbackToFixtures?: boolean;
+    } = {}
+  ): Promise<{
+    discoveryProvider: "tavily_live" | "deterministic_fixtures";
+    sources: IngestedSourceSummary[];
+  }> {
+    const apiKey = (options.tavilyApiKey ?? process.env.TAVILY_API_KEY ?? "").trim();
+    const fetchFn = options.fetchFn ?? globalThis.fetch;
+    const fallbackToFixtures = options.fallbackToFixtures ?? true;
+
+    if (!apiKey) {
+      return {
+        discoveryProvider: "deterministic_fixtures",
+        sources: this.discoverPrimarySourcesForDomain(params),
+      };
+    }
+
+    try {
+      const response = await fetchFn("https://api.tavily.com/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          api_key: apiKey,
+          query: `${params.domainQuery} official documentation reference guide`,
+          search_depth: "basic",
+          max_results: 5,
+          include_raw_content: false,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Tavily Search API HTTP ${response.status}`);
+      }
+
+      const data = (await response.json()) as {
+        results?: Array<{
+          title?: string;
+          url?: string;
+          content?: string;
+        }>;
+      };
+
+      const rawResults = (data.results ?? []).filter(
+        (r): r is { title: string; url: string; content: string } =>
+          Boolean(r.url && r.title && r.content) &&
+          !r.url!.toLowerCase().includes("google.com/search")
+      );
+
+      if (rawResults.length === 0) {
+        if (fallbackToFixtures) {
+          return {
+            discoveryProvider: "deterministic_fixtures",
+            sources: this.discoverPrimarySourcesForDomain(params),
+          };
+        }
+        return { discoveryProvider: "tavily_live", sources: [] };
+      }
+
+      const ingested: IngestedSourceSummary[] = [];
+      for (const item of rawResults) {
+        let publisher = "Web Reference";
+        try {
+          publisher = new URL(item.url).hostname.replace(/^www\./, "");
+        } catch {
+          continue;
+        }
+        const trustTier = classifyUrlTrustTier(item.url);
+        const summary = this.ingestDirectUpload({
+          userId: params.userId,
+          goalId: params.goalId,
+          sourceSetId: params.sourceSetId,
+          title: item.title.trim(),
+          publisher,
+          canonicalUrl: item.url.trim(),
+          trustTier,
+          rawText: `# ${item.title.trim()}\n${item.content.trim()}`,
+          nowIso: params.nowIso,
+        });
+        if (!summary.deduplicatedExisting && options.llm) {
+          await this.computeAndStoreEmbeddingsForSource(summary.sourceId, options.llm);
+        }
+        ingested.push(summary);
+      }
+
+      return {
+        discoveryProvider: "tavily_live",
+        sources: ingested,
+      };
+    } catch (err) {
+      if (fallbackToFixtures) {
+        return {
+          discoveryProvider: "deterministic_fixtures",
+          sources: this.discoverPrimarySourcesForDomain(params),
+        };
+      }
+      throw err;
+    }
   }
 }

@@ -17,7 +17,10 @@ import {
   type IntegrationChallengePrompt,
   type InteractiveDiagramArtifact,
 } from "../engine/socratic-tutor.ts";
-import { SourceAcquisitionPipeline } from "../engine/source-pipeline.ts";
+import {
+  chunkDocumentByHeadings,
+  SourceAcquisitionPipeline,
+} from "../engine/source-pipeline.ts";
 import {
   SyllabusRouter,
   type SessionResumeBriefing,
@@ -29,6 +32,11 @@ import {
   type SocraticTurnOutput,
   type SubcheckEvaluationResult,
 } from "../lib/llm/provider.ts";
+import {
+  ensureUserRecord,
+  getActiveAuthMode,
+  type AuthMode,
+} from "./auth.ts";
 
 export interface ConceptNodeView {
   id: string;
@@ -83,6 +91,8 @@ export interface SourceChunkView {
 }
 
 export interface WorkspaceViewModel {
+  authMode?: AuthMode;
+  bugReportUrl?: string;
   user: {
     id: string;
     displayName: string;
@@ -95,6 +105,7 @@ export interface WorkspaceViewModel {
     plannedSessionMinutes: number;
     recommendedWeeklySessions: number;
     status: string;
+    synthesisSource?: string;
   }>;
   activeGoal: {
     id: string;
@@ -103,6 +114,7 @@ export interface WorkspaceViewModel {
     plannedSessionMinutes: number;
     recommendedWeeklySessions: number;
     status: string;
+    synthesisSource?: string;
   };
   sourceSetId: string;
   syllabusRoute: SyllabusRouteState;
@@ -198,7 +210,7 @@ export class WorkspaceService {
       this.competency,
       this.router
     );
-    this.goalOrchestrator = new GoalOrchestrator(this.store, this.competency);
+    this.goalOrchestrator = new GoalOrchestrator(this.store, this.competency, this.llm);
     this.sourcePipeline = new SourceAcquisitionPipeline(this.store);
     const countRow = this.store.db
       .prepare(
@@ -231,14 +243,80 @@ export class WorkspaceService {
     }
   }
 
-  private resolveGoalId(requestedGoalId?: string): string {
-    if (!requestedGoalId) {
+  public ensureUserWorkspace(
+    userId?: string,
+    authProvider: "local_uat" | "supabase_jwt" = "local_uat",
+    nowIso = new Date().toISOString()
+  ): string {
+    const resolvedUserId = userId ?? this.seeded.userId;
+    if (resolvedUserId === this.seeded.userId) {
+      return resolvedUserId;
+    }
+
+    ensureUserRecord(this.store, resolvedUserId, authProvider, nowIso);
+
+    const existingGoal = this.store.db
+      .prepare(`SELECT id FROM learning_goals WHERE user_id = ? LIMIT 1`)
+      .get(resolvedUserId) as { id: string } | undefined;
+
+    if (!existingGoal) {
+      this.goalOrchestrator.conductGoalCreationInterview({
+        userId: resolvedUserId,
+        goalId: `GOAL-GIT-${resolvedUserId}`,
+        templateId: "TEMPLATE-PYTHON-CLI",
+        title: `Git & Python Starter Workspace (${resolvedUserId})`,
+        nowIso,
+      });
+    }
+
+    return resolvedUserId;
+  }
+
+  private resolveGoalId(requestedGoalId?: string, userId?: string): string {
+    const activeUserId = userId ?? this.seeded.userId;
+    if (requestedGoalId) {
+      const owned = this.store.db
+        .prepare(`SELECT id FROM learning_goals WHERE id = ? AND user_id = ?`)
+        .get(requestedGoalId, activeUserId) as { id: string } | undefined;
+      if (owned) {
+        return owned.id;
+      }
+    }
+    if (activeUserId === this.seeded.userId) {
       return this.seeded.primaryGoalId;
     }
-    const row = this.store.db
-      .prepare(`SELECT id FROM learning_goals WHERE id = ?`)
-      .get(requestedGoalId) as { id: string } | undefined;
-    return row ? row.id : this.seeded.primaryGoalId;
+    const firstOwned = this.store.db
+      .prepare(`SELECT id FROM learning_goals WHERE user_id = ? ORDER BY created_at ASC LIMIT 1`)
+      .get(activeUserId) as { id: string } | undefined;
+    if (!firstOwned) {
+      this.ensureUserWorkspace(activeUserId);
+      const created = this.store.db
+        .prepare(`SELECT id FROM learning_goals WHERE user_id = ? ORDER BY created_at ASC LIMIT 1`)
+        .get(activeUserId) as { id: string } | undefined;
+      if (created) {
+        return created.id;
+      }
+    }
+    return firstOwned ? firstOwned.id : this.seeded.primaryGoalId;
+  }
+
+  private buildBugReportUrl(params: {
+    userId: string;
+    goalId: string;
+    routeVersion: number;
+    activityId?: string;
+  }): string {
+    const base =
+      process.env.MS_FORM_BUG_URL?.trim() ||
+      "https://forms.office.com/r/learningtool-uat-feedback";
+    const sep = base.includes("?") ? "&" : "?";
+    const qs = new URLSearchParams({
+      goalId: params.goalId,
+      userId: params.userId,
+      routeVersion: String(params.routeVersion),
+      activityId: params.activityId ?? "none",
+    });
+    return `${base}${sep}${qs.toString()}`;
   }
 
   private resolveSourceSetId(goalId: string): string {
@@ -248,19 +326,25 @@ export class WorkspaceService {
     return row ? row.id : this.seeded.sourceSetId;
   }
 
-  public getWorkspaceState(requestedGoalId?: string): WorkspaceViewModel {
-    const resolvedId = this.resolveGoalId(requestedGoalId);
+  public getWorkspaceState(
+    requestedGoalId?: string,
+    userId?: string,
+    authModeOverride?: AuthMode
+  ): WorkspaceViewModel {
+    const activeUserId = this.ensureUserWorkspace(userId);
+    const resolvedId = this.resolveGoalId(requestedGoalId, activeUserId);
     const goals = this.store.db
       .prepare(
         `SELECT id, title, outcome_statement AS outcomeStatement,
                 planned_session_minutes AS plannedSessionMinutes,
                 recommended_weekly_sessions AS recommendedWeeklySessions,
-                status
+                status,
+                synthesis_source AS synthesisSource
            FROM learning_goals
           WHERE user_id = ?
           ORDER BY created_at ASC`
       )
-      .all(this.seeded.userId) as WorkspaceViewModel["goals"];
+      .all(activeUserId) as WorkspaceViewModel["goals"];
 
     const activeGoal =
       goals.find((g) => g.id === resolvedId) ??
@@ -273,7 +357,7 @@ export class WorkspaceService {
            FROM users
           WHERE id = ?`
       )
-      .get(this.seeded.userId) as WorkspaceViewModel["user"];
+      .get(activeUserId) as WorkspaceViewModel["user"];
 
     const syllabusRoute = this.router.getRoute(activeGoal.id);
 
@@ -351,7 +435,7 @@ export class WorkspaceService {
             }
           : null,
         competencyState: this.competency.getCompetencyState(
-          this.seeded.userId,
+          activeUserId,
           "concept",
           c.id
         ),
@@ -410,7 +494,7 @@ export class WorkspaceService {
             }
           : null,
         competencyState: this.competency.getCompetencyState(
-          this.seeded.userId,
+          activeUserId,
           "capability",
           cap.id
         ),
@@ -424,7 +508,7 @@ export class WorkspaceService {
            FROM learning_engagement_state
           WHERE user_id = ? AND goal_id = ?`
       )
-      .get(this.seeded.userId, activeGoal.id) as
+      .get(activeUserId, activeGoal.id) as
       | {
           typical_duration_minutes: number;
           days_since_last_session: number;
@@ -445,7 +529,7 @@ export class WorkspaceService {
     };
 
     const sessionResumeBriefing = this.router.buildSessionResumeBriefing(
-      this.seeded.userId,
+      activeUserId,
       activeGoal.id
     );
 
@@ -489,7 +573,7 @@ export class WorkspaceService {
           WHERE n.user_id = ?
           ORDER BY n.created_at DESC`
       )
-      .all(this.seeded.userId) as Array<{
+      .all(activeUserId) as Array<{
       id: string;
       sourceChunkId: string;
       activityEventId: string;
@@ -522,7 +606,7 @@ export class WorkspaceService {
           ORDER BY rowid DESC
           LIMIT 20`
       )
-      .all(this.seeded.userId, activeGoal.id) as Array<{
+      .all(activeUserId, activeGoal.id) as Array<{
       id: string;
       activityScope: string;
       status: string;
@@ -549,7 +633,7 @@ export class WorkspaceService {
           ORDER BY rowid DESC
           LIMIT 25`
       )
-      .all(this.seeded.userId) as Array<{
+      .all(activeUserId) as Array<{
       id: string;
       activityEventId: string;
       conceptId: string;
@@ -588,7 +672,7 @@ export class WorkspaceService {
           WHERE user_id = ? AND goal_id = ?
           ORDER BY snapshot_version DESC`
       )
-      .all(this.seeded.userId, activeGoal.id) as WorkspaceViewModel["snapshots"];
+      .all(activeUserId, activeGoal.id) as WorkspaceViewModel["snapshots"];
 
     const pendingCandidateSources = this.store.db
       .prepare(
@@ -598,9 +682,16 @@ export class WorkspaceService {
           WHERE user_id = ? AND approval_status = 'pending_learner'
           ORDER BY created_at DESC`
       )
-      .all(this.seeded.userId) as WorkspaceViewModel["pendingCandidateSources"];
+      .all(activeUserId) as WorkspaceViewModel["pendingCandidateSources"];
 
     return {
+      authMode: getActiveAuthMode(authModeOverride),
+      bugReportUrl: this.buildBugReportUrl({
+        userId: activeUserId,
+        goalId: activeGoal.id,
+        routeVersion: syllabusRoute.routeVersion,
+        activityId: recentActivities[0]?.id,
+      }),
       user: userRow,
       goals,
       activeGoal,
@@ -621,6 +712,7 @@ export class WorkspaceService {
   }
 
   public startWorkspaceActivity(params: {
+    userId?: string;
     goalId?: string;
     activityScope:
       | "diagnostic"
@@ -644,7 +736,8 @@ export class WorkspaceService {
     diagram?: InteractiveDiagramArtifact;
     workspace: WorkspaceViewModel;
   } {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const sourceSetId = this.resolveSourceSetId(goalId);
     const nowIso = params.nowIso ?? new Date().toISOString();
     const activityEventId = params.activityEventId ?? this.nextId("ACT");
@@ -652,7 +745,7 @@ export class WorkspaceService {
     if (params.activityScope === "interactive_diagram") {
       const diagram = this.tutor.generateInteractiveDiagramWalkthrough({
         activityEventId,
-        userId: this.seeded.userId,
+        userId: activeUserId,
         goalId,
         sessionId: "SESS-UI",
         sourceSetId,
@@ -665,14 +758,14 @@ export class WorkspaceService {
           initialAssistanceLevel: "unaided",
         },
         diagram,
-        workspace: this.getWorkspaceState(goalId),
+        workspace: this.getWorkspaceState(goalId, activeUserId),
       };
     }
 
     if (params.activityScope === "integration_challenge") {
       const integrationChallenge = this.tutor.createIntegrationChallenge({
         activityEventId,
-        userId: this.seeded.userId,
+        userId: activeUserId,
         goalId,
         sessionId: "SESS-UI",
         sourceSetId,
@@ -685,13 +778,13 @@ export class WorkspaceService {
           initialAssistanceLevel: "unaided",
         },
         integrationChallenge,
-        workspace: this.getWorkspaceState(goalId),
+        workspace: this.getWorkspaceState(goalId, activeUserId),
       };
     }
 
     const activity = this.tutor.startActivity({
       activityEventId,
-      userId: this.seeded.userId,
+      userId: activeUserId,
       goalId,
       sessionId: "SESS-UI",
       activityScope: params.activityScope,
@@ -703,11 +796,12 @@ export class WorkspaceService {
 
     return {
       activity,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public async submitWorkspaceTurn(params: {
+    userId?: string;
     goalId?: string;
     activityEventId?: string;
     observationId?: string;
@@ -731,7 +825,8 @@ export class WorkspaceService {
     };
     workspace: WorkspaceViewModel;
   }> {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const nowIso = params.nowIso ?? new Date().toISOString();
 
     let activityEventId = params.activityEventId;
@@ -744,7 +839,7 @@ export class WorkspaceService {
               AND current_assistance_level = 'unaided'
             ORDER BY rowid DESC LIMIT 1`
         )
-        .get(this.seeded.userId, goalId) as { id: string } | undefined;
+        .get(activeUserId, goalId) as { id: string } | undefined;
 
       if (existingAct) {
         activityEventId = existingAct.id;
@@ -752,7 +847,7 @@ export class WorkspaceService {
         activityEventId = this.nextId("ACT");
         this.tutor.startActivity({
           activityEventId,
-          userId: this.seeded.userId,
+          userId: activeUserId,
           goalId,
           sessionId: "SESS-UI",
           activityScope: params.capabilityId ? "integration_challenge" : "concept_exercise",
@@ -769,7 +864,7 @@ export class WorkspaceService {
     const turnResult = await this.tutor.submitLearnerTurn({
       observationId,
       activityEventId,
-      userId: this.seeded.userId,
+      userId: activeUserId,
       goalId,
       conceptId: params.conceptId,
       capabilityId: params.capabilityId ?? null,
@@ -785,11 +880,12 @@ export class WorkspaceService {
 
     return {
       turnResult,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public addWorkspaceNote(params: {
+    userId?: string;
     goalId?: string;
     sourceChunkId: string;
     activityEventId?: string;
@@ -798,7 +894,8 @@ export class WorkspaceService {
     learnerComment: string;
     nowIso?: string;
   }) {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const nowIso = params.nowIso ?? new Date().toISOString();
 
     let activityEventId = params.activityEventId;
@@ -811,14 +908,14 @@ export class WorkspaceService {
               AND current_assistance_level = 'unaided'
             ORDER BY rowid DESC LIMIT 1`
         )
-        .get(this.seeded.userId, goalId) as { id: string } | undefined;
+        .get(activeUserId, goalId) as { id: string } | undefined;
       if (existingAct) {
         activityEventId = existingAct.id;
       } else {
         activityEventId = this.nextId("ACT-READ");
         this.tutor.startActivity({
           activityEventId,
-          userId: this.seeded.userId,
+          userId: activeUserId,
           goalId,
           sessionId: "SESS-UI",
           activityScope: "reading",
@@ -831,7 +928,7 @@ export class WorkspaceService {
 
     const savedNote = this.tutor.addReadingHighlightOrNote({
       id: this.nextId("NOTE"),
-      userId: this.seeded.userId,
+      userId: activeUserId,
       sourceChunkId: params.sourceChunkId,
       activityEventId,
       selectionText: params.selectionText,
@@ -842,20 +939,22 @@ export class WorkspaceService {
 
     return {
       savedNote,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public recordWorkspaceDeepDive(params: {
+    userId?: string;
     goalId?: string;
     topic: string;
     minutesSpent: number;
     nowIso?: string;
   }) {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const nowIso = params.nowIso ?? new Date().toISOString();
     const route = this.router.recordDeepDiveAndCheckDrift({
-      userId: this.seeded.userId,
+      userId: activeUserId,
       goalId,
       topic: params.topic,
       minutesSpent: params.minutesSpent,
@@ -863,21 +962,23 @@ export class WorkspaceService {
     });
     return {
       route,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public updateWorkspacePace(params: {
+    userId?: string;
     goalId?: string;
     newPlannedSessionMinutes?: number;
     daysSinceLastSession?: number;
     consecutiveDeferrals?: number;
     nowIso?: string;
   }) {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const nowIso = params.nowIso ?? new Date().toISOString();
     const result = this.router.updateEngagementAndPace({
-      userId: this.seeded.userId,
+      userId: activeUserId,
       goalId,
       newPlannedSessionMinutes: params.newPlannedSessionMinutes,
       daysSinceLastSession: params.daysSinceLastSession,
@@ -886,32 +987,34 @@ export class WorkspaceService {
     });
     return {
       ...result,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public createWorkspaceRelatedGoal(params?: {
+    userId?: string;
     newGoalId?: string;
     title?: string;
     outcomeStatement?: string;
     sharedConceptIds?: string[];
     nowIso?: string;
   }) {
+    const activeUserId = this.ensureUserWorkspace(params?.userId);
     const nowIso = params?.nowIso ?? new Date().toISOString();
     const newGoalId = params?.newGoalId ?? "GOAL-DOC-PR-02";
     const existing = this.store.db
-      .prepare(`SELECT id FROM learning_goals WHERE id = ?`)
-      .get(newGoalId) as { id: string } | undefined;
+      .prepare(`SELECT id FROM learning_goals WHERE id = ? AND user_id = ?`)
+      .get(newGoalId, activeUserId) as { id: string } | undefined;
 
     if (existing) {
       return {
         reuseSummary: null,
-        workspace: this.getWorkspaceState(newGoalId),
+        workspace: this.getWorkspaceState(newGoalId, activeUserId),
       };
     }
 
     const reuseSummary = this.router.createRelatedGoalWithKnowledgeReuse({
-      userId: this.seeded.userId,
+      userId: activeUserId,
       newGoalId,
       title:
         params?.title ??
@@ -929,44 +1032,48 @@ export class WorkspaceService {
 
     return {
       reuseSummary,
-      workspace: this.getWorkspaceState(newGoalId),
+      workspace: this.getWorkspaceState(newGoalId, activeUserId),
     };
   }
 
   public createWorkspaceSnapshot(params: {
+    userId?: string;
     goalId?: string;
     reason?: string;
     nowIso?: string;
   }) {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const nowIso = params.nowIso ?? new Date().toISOString();
     const snapshotVersion = this.competency.createStateSnapshot(
       this.nextId("SNAP"),
-      this.seeded.userId,
+      activeUserId,
       goalId,
       params.reason ?? "User-requested §29 state checkpoint",
       nowIso
     );
     return {
       snapshotVersion,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public rollbackWorkspaceSnapshot(params: {
+    userId?: string;
     goalId?: string;
     snapshotVersion: number;
     nowIso?: string;
   }) {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const nowIso = params.nowIso ?? new Date().toISOString();
     this.competency.rollbackToSnapshot(
-      this.seeded.userId,
+      activeUserId,
       goalId,
       params.snapshotVersion
     );
     this.router.recalculateRoute({
-      userId: this.seeded.userId,
+      userId: activeUserId,
       goalId,
       triggerType: "rollback",
       triggerRefId: `SNAP-V${params.snapshotVersion}`,
@@ -974,11 +1081,12 @@ export class WorkspaceService {
       nowIso,
     });
     return {
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public createGoalViaInterview(params: {
+    userId?: string;
     goalId?: string;
     templateId?: "TEMPLATE-PYTHON-CLI" | "TEMPLATE-AV-DSP-QSYS" | "TEMPLATE-PMI-PMP";
     title?: string;
@@ -992,10 +1100,11 @@ export class WorkspaceService {
     customCapabilityEdges?: GoalInterviewInput["customCapabilityEdges"];
     nowIso?: string;
   }) {
+    const activeUserId = this.ensureUserWorkspace(params.userId);
     const goalId = params.goalId ?? this.nextId("GOAL-CUSTOM");
     const nowIso = params.nowIso ?? new Date().toISOString();
     const creationResult = this.goalOrchestrator.conductGoalCreationInterview({
-      userId: this.seeded.userId,
+      userId: activeUserId,
       goalId,
       templateId: params.templateId,
       title: params.title,
@@ -1012,11 +1121,101 @@ export class WorkspaceService {
 
     return {
       creationResult,
-      workspace: this.getWorkspaceState(creationResult.goalId),
+      workspace: this.getWorkspaceState(creationResult.goalId, activeUserId),
+    };
+  }
+
+  /**
+   * NotebookLM-style async Goal Creation (`Slice 2A`):
+   * Supports templates, explicit custom concepts, OR any arbitrary freeform `topic` (optionally
+   * grounded in uploaded `rawSourceText` / `sourceExcerpts`), synthesizing a valid cycle-free DAG
+   * and grading checks automatically.
+   */
+  public async createGoalWithSynthesis(params: {
+    userId?: string;
+    goalId?: string;
+    templateId?: "TEMPLATE-PYTHON-CLI" | "TEMPLATE-AV-DSP-QSYS" | "TEMPLATE-PMI-PMP";
+    topic?: string;
+    title?: string;
+    outcomeStatement?: string;
+    domainBackgroundNotesUpdate?: string;
+    plannedSessionMinutes?: number;
+    recommendedWeeklySessions?: number;
+    rawSourceText?: string;
+    sourceTitle?: string;
+    sourcePublisher?: string;
+    customConcepts?: GoalInterviewInput["customConcepts"];
+    customConceptEdges?: GoalInterviewInput["customConceptEdges"];
+    customCapabilities?: GoalInterviewInput["customCapabilities"];
+    customCapabilityEdges?: GoalInterviewInput["customCapabilityEdges"];
+    nowIso?: string;
+  }) {
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = params.goalId ?? this.nextId("GOAL-CUSTOM");
+    const nowIso = params.nowIso ?? new Date().toISOString();
+
+    const sourceExcerpts = params.rawSourceText?.trim()
+      ? chunkDocumentByHeadings(
+          params.rawSourceText,
+          params.sourceTitle?.trim() || params.topic?.trim() || params.title?.trim() || "Uploaded Guide"
+        ).map((ch) => ({
+          title:
+            params.sourceTitle?.trim() ||
+            params.topic?.trim() ||
+            params.title?.trim() ||
+            "Uploaded Guide",
+          sectionHeading: ch.sectionHeading,
+          contentMarkdown: ch.contentMarkdown,
+        }))
+      : undefined;
+
+    const creationResult = await this.goalOrchestrator.synthesizeAndCreateGoal({
+      userId: activeUserId,
+      goalId,
+      templateId: params.templateId,
+      topic: params.topic,
+      title: params.title,
+      outcomeStatement: params.outcomeStatement,
+      domainBackgroundNotesUpdate: params.domainBackgroundNotesUpdate,
+      plannedSessionMinutes: params.plannedSessionMinutes,
+      recommendedWeeklySessions: params.recommendedWeeklySessions,
+      sourceExcerpts,
+      customConcepts: params.customConcepts,
+      customConceptEdges: params.customConceptEdges,
+      customCapabilities: params.customCapabilities,
+      customCapabilityEdges: params.customCapabilityEdges,
+      nowIso,
+    });
+
+    // If the learner supplied NotebookLM-style raw source text alongside the new goal,
+    // immediately ingest and embed it into the new goal's Source Set!
+    if (params.rawSourceText?.trim()) {
+      const uploaded = this.sourcePipeline.ingestDirectUpload({
+        userId: activeUserId,
+        goalId: creationResult.goalId,
+        sourceSetId: creationResult.sourceSetId,
+        title: params.sourceTitle?.trim() || creationResult.title,
+        publisher: params.sourcePublisher?.trim() || "Learner Uploaded Source",
+        trustTier: 4,
+        rawText: params.rawSourceText,
+        nowIso,
+      });
+      if (!uploaded.deduplicatedExisting) {
+        await this.sourcePipeline.computeAndStoreEmbeddingsForSource(
+          uploaded.sourceId,
+          this.llm
+        );
+      }
+    }
+
+    return {
+      creationResult,
+      workspace: this.getWorkspaceState(creationResult.goalId, activeUserId),
     };
   }
 
   public uploadWorkspaceSource(params: {
+    userId?: string;
     goalId?: string;
     sourceId?: string;
     title: string;
@@ -1027,15 +1226,13 @@ export class WorkspaceService {
     rawText: string;
     nowIso?: string;
   }) {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const nowIso = params.nowIso ?? new Date().toISOString();
-    const goalSet = this.store.db
-      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
-      .get(goalId) as { id: string } | undefined;
-    const sourceSetId = goalSet?.id ?? this.seeded.sourceSetId;
+    const sourceSetId = this.resolveSourceSetId(goalId);
 
     const ingestedSource = this.sourcePipeline.ingestDirectUpload({
-      userId: this.seeded.userId,
+      userId: activeUserId,
       goalId,
       sourceSetId,
       sourceId: params.sourceId,
@@ -1050,24 +1247,105 @@ export class WorkspaceService {
 
     return {
       ingestedSource,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
+    };
+  }
+
+  public async uploadWorkspacePdfBinary(params: {
+    userId?: string;
+    goalId?: string;
+    sourceId?: string;
+    title: string;
+    publisher: string;
+    canonicalUrl?: string;
+    trustTier?: 1 | 2 | 3 | 4;
+    conflictNote?: string;
+    pdfBuffer: Buffer;
+    synthesizeGoal?: boolean;
+    nowIso?: string;
+  }) {
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const sourceSetId = this.resolveSourceSetId(goalId);
+
+    const ingestedSource = await this.sourcePipeline.ingestPdfBinaryUpload(
+      {
+        userId: activeUserId,
+        goalId,
+        sourceSetId,
+        sourceId: params.sourceId,
+        title: params.title,
+        publisher: params.publisher,
+        canonicalUrl: params.canonicalUrl,
+        trustTier: params.trustTier ?? 4,
+        conflictNote: params.conflictNote,
+        pdfBuffer: params.pdfBuffer,
+        nowIso,
+      },
+      this.llm
+    );
+
+    if (params.synthesizeGoal) {
+      const chunkRows = this.store.db
+        .prepare(
+          `SELECT section_heading AS sectionHeading, content_markdown AS contentMarkdown
+             FROM source_chunks
+            WHERE source_id = ?
+            ORDER BY id ASC`
+        )
+        .all(ingestedSource.sourceId) as Array<{
+        sectionHeading: string;
+        contentMarkdown: string;
+      }>;
+
+      const created = await this.goalOrchestrator.synthesizeAndCreateGoal({
+        userId: activeUserId,
+        goalId: this.nextId("GOAL-PDF"),
+        topic: params.title,
+        sourceExcerpts: chunkRows.map((c) => ({
+          title: params.title,
+          sectionHeading: c.sectionHeading,
+          contentMarkdown: c.contentMarkdown,
+        })),
+        nowIso,
+      });
+
+      // Attach the uploaded PDF source directly to the newly synthesized goal's Source Set
+      this.store.db
+        .prepare(
+          `INSERT OR REPLACE INTO source_set_members
+            (source_set_id, source_id, context_role, conflict_note)
+           VALUES (?, ?, 'learner_context', ?)`
+        )
+        .run(created.sourceSetId, ingestedSource.sourceId, params.conflictNote ?? "");
+
+      return {
+        ingestedSource,
+        creationResult: created,
+        workspace: this.getWorkspaceState(created.goalId, activeUserId),
+      };
+    }
+
+    return {
+      ingestedSource,
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public discoverWorkspaceSources(params: {
+    userId?: string;
     goalId?: string;
     domainQuery: string;
     nowIso?: string;
   }) {
-    const goalId = this.resolveGoalId(params.goalId);
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
     const nowIso = params.nowIso ?? new Date().toISOString();
-    const goalSet = this.store.db
-      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
-      .get(goalId) as { id: string } | undefined;
-    const sourceSetId = goalSet?.id ?? this.seeded.sourceSetId;
+    const sourceSetId = this.resolveSourceSetId(goalId);
 
     const discoveredSources = this.sourcePipeline.discoverPrimarySourcesForDomain({
-      userId: this.seeded.userId,
+      userId: activeUserId,
       goalId,
       sourceSetId,
       domainQuery: params.domainQuery,
@@ -1076,21 +1354,56 @@ export class WorkspaceService {
 
     return {
       discoveredSources,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
+    };
+  }
+
+  public async discoverWorkspaceSourcesLive(
+    params: {
+      userId?: string;
+      goalId?: string;
+      domainQuery: string;
+      nowIso?: string;
+    },
+    options: { tavilyApiKey?: string; fetchFn?: typeof fetch } = {}
+  ) {
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const sourceSetId = this.resolveSourceSetId(goalId);
+
+    const result = await this.sourcePipeline.discoverPrimarySourcesWithTavily(
+      {
+        userId: activeUserId,
+        goalId,
+        sourceSetId,
+        domainQuery: params.domainQuery,
+        nowIso,
+      },
+      {
+        tavilyApiKey: options.tavilyApiKey,
+        fetchFn: options.fetchFn,
+        llm: this.llm,
+      }
+    );
+
+    return {
+      discoveryProvider: result.discoveryProvider,
+      discoveredSources: result.sources,
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 
   public reviewWorkspaceSource(params: {
+    userId?: string;
     goalId?: string;
     sourceId: string;
     decision: "approved" | "rejected";
     conflictNote?: string;
   }) {
-    const goalId = this.resolveGoalId(params.goalId);
-    const goalSet = this.store.db
-      .prepare(`SELECT id FROM source_sets WHERE goal_id = ? LIMIT 1`)
-      .get(goalId) as { id: string } | undefined;
-    const sourceSetId = goalSet?.id ?? this.seeded.sourceSetId;
+    const activeUserId = this.ensureUserWorkspace(params.userId);
+    const goalId = this.resolveGoalId(params.goalId, activeUserId);
+    const sourceSetId = this.resolveSourceSetId(goalId);
 
     const reviewResult = this.sourcePipeline.reviewCandidateSource({
       sourceId: params.sourceId,
@@ -1101,7 +1414,7 @@ export class WorkspaceService {
 
     return {
       reviewResult,
-      workspace: this.getWorkspaceState(goalId),
+      workspace: this.getWorkspaceState(goalId, activeUserId),
     };
   }
 }

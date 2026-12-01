@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL UNIQUE,
   passkey_credential_id TEXT,
   domain_background_notes TEXT NOT NULL DEFAULT '',
+  auth_provider TEXT NOT NULL DEFAULT 'local_uat',
   created_at TEXT NOT NULL
 );
 
@@ -52,7 +53,8 @@ CREATE TABLE IF NOT EXISTS source_chunks (
   source_id TEXT NOT NULL REFERENCES sources(id),
   section_heading TEXT NOT NULL,
   anchor_slug TEXT NOT NULL,
-  content_markdown TEXT NOT NULL
+  content_markdown TEXT NOT NULL,
+  embedding_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS learner_highlights_notes (
@@ -75,6 +77,7 @@ CREATE TABLE IF NOT EXISTS learning_goals (
   target_date TEXT,
   status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'completed')),
   template_source_goal_id TEXT,
+  synthesis_source TEXT NOT NULL DEFAULT 'template',
   planned_session_minutes INTEGER NOT NULL DEFAULT 25,
   recommended_weekly_sessions INTEGER NOT NULL DEFAULT 3,
   created_at TEXT NOT NULL

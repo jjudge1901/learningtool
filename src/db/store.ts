@@ -49,6 +49,43 @@ export interface DependencyEdge {
 }
 
 /**
+ * Deterministic DAG edge sanitizer (`Slice 2A` Pass 5 mitigation).
+ * Strips self-loops (`parentId === prerequisiteId`), removes dangling node IDs
+ * not present in `validNodeIds`, and deduplicates `(parentId, prerequisiteId)` edges
+ * before topological cycle validation (`detectCycles`).
+ */
+export function sanitizeDependencyEdges(
+  edges: DependencyEdge[],
+  validNodeIds: ReadonlySet<string>
+): { sanitized: DependencyEdge[]; droppedCount: number } {
+  const seen = new Set<string>();
+  const sanitized: DependencyEdge[] = [];
+  let droppedCount = 0;
+
+  for (const edge of edges) {
+    if (
+      !edge.parentId ||
+      !edge.prerequisiteId ||
+      edge.parentId === edge.prerequisiteId ||
+      !validNodeIds.has(edge.parentId) ||
+      !validNodeIds.has(edge.prerequisiteId)
+    ) {
+      droppedCount++;
+      continue;
+    }
+    const key = `${edge.parentId}=>${edge.prerequisiteId}`;
+    if (seen.has(key)) {
+      droppedCount++;
+      continue;
+    }
+    seen.add(key);
+    sanitized.push(edge);
+  }
+
+  return { sanitized, droppedCount };
+}
+
+/**
  * Deterministic topological cycle check (`Pass 5` Rank 2 mitigation).
  * Throws an error if adding or validating dependency edges creates a cycle.
  */
@@ -101,11 +138,47 @@ export class LearningStore {
   constructor(dbPath = ":memory:") {
     this.db = new DatabaseSync(dbPath);
     this.db.exec("PRAGMA foreign_keys = ON;");
+    this.db.exec("PRAGMA busy_timeout = 5000;");
+    if (dbPath !== ":memory:") {
+      this.db.exec("PRAGMA journal_mode = WAL;");
+    }
     if (cachedSchemaSql === null) {
       const __dirname = path.dirname(fileURLToPath(import.meta.url));
       cachedSchemaSql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
     }
     this.db.exec(cachedSchemaSql);
+    this.ensureSlice2Columns();
+  }
+
+  /**
+   * Idempotently migrates pre-Slice-2A SQLite files on disk by adding missing Slice 2A columns.
+   */
+  private ensureSlice2Columns(): void {
+    const migrations: Array<{ table: string; column: string; ddl: string }> = [
+      {
+        table: "users",
+        column: "auth_provider",
+        ddl: "ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'local_uat'",
+      },
+      {
+        table: "learning_goals",
+        column: "synthesis_source",
+        ddl: "ALTER TABLE learning_goals ADD COLUMN synthesis_source TEXT NOT NULL DEFAULT 'template'",
+      },
+      {
+        table: "source_chunks",
+        column: "embedding_json",
+        ddl: "ALTER TABLE source_chunks ADD COLUMN embedding_json TEXT",
+      },
+    ];
+    for (const m of migrations) {
+      const cols = this.db
+        .prepare(`PRAGMA table_info(${m.table})`)
+        .all() as Array<{ name: string }>;
+      if (!cols.some((c) => c.name === m.column)) {
+        this.db.exec(m.ddl);
+      }
+    }
   }
 
   /**

@@ -11,12 +11,15 @@
 
 import {
   type CitationMarker,
+  computeDeterministicEmbedding,
   DeterministicRubricProvider,
   formatChunksToCitations,
+  type GoalCurriculumSynthesisInput,
   type LLMProvider,
   type SocraticTurnInput,
   type SocraticTurnOutput,
   type SubcheckEvaluationResult,
+  type SynthesizedGoalCurriculum,
 } from "./provider.ts";
 
 export interface GeminiProviderOptions {
@@ -24,6 +27,7 @@ export interface GeminiProviderOptions {
   baseUrl?: string;
   flashModel?: "gemini-2.5-flash";
   proModel?: "gemini-2.5-pro";
+  embeddingModel?: string;
   fallbackToDeterministic?: boolean;
   fetchFn?: typeof fetch;
 }
@@ -33,6 +37,7 @@ export class GeminiLLMProvider implements LLMProvider {
   private readonly baseUrl: string;
   private readonly flashModel: "gemini-2.5-flash";
   private readonly proModel: "gemini-2.5-pro";
+  private readonly embeddingModel: string;
   private readonly fallbackToDeterministic: boolean;
   private readonly fetchFn: typeof fetch;
   private readonly deterministicFallback: DeterministicRubricProvider;
@@ -43,6 +48,7 @@ export class GeminiLLMProvider implements LLMProvider {
       options.baseUrl ?? "https://generativelanguage.googleapis.com/v1beta/models";
     this.flashModel = options.flashModel ?? "gemini-2.5-flash";
     this.proModel = options.proModel ?? "gemini-2.5-pro";
+    this.embeddingModel = options.embeddingModel ?? "text-embedding-004";
     this.fallbackToDeterministic = options.fallbackToDeterministic ?? true;
     this.fetchFn = options.fetchFn ?? globalThis.fetch;
     this.deterministicFallback = new DeterministicRubricProvider();
@@ -361,6 +367,286 @@ export class GeminiLLMProvider implements LLMProvider {
     } catch (err) {
       if (this.fallbackToDeterministic) {
         return this.deterministicFallback.generateSocraticTurn(input);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Builds the Gemini `gemini-2.5-pro` structured-output JSON schema payload for NotebookLM-style
+   * arbitrary-topic (and source-grounded) curriculum synthesis (`Slice 2A`).
+   */
+  public buildGoalSynthesisPayload(
+    input: GoalCurriculumSynthesisInput
+  ): Record<string, unknown> {
+    const systemInstruction = [
+      "You are the Curriculum Architect for an evidence-backed adaptive mastery platform.",
+      "Given a learner's topic, optional goal outcome, prior domain background, and optional uploaded source excerpts (NotebookLM-style),",
+      "synthesize a strictly acyclic learning graph consisting of 4 to 10 concepts and 2 to 6 practical capabilities.",
+      "Rules:",
+      "1. Every concept and capability must include an observableBehaviorRubric and 2 to 4 snake_case binarySubchecks.",
+      "2. Concept and capability dependency edges must form a strict DAG (zero self-loops, zero cycles, only referencing IDs defined in concepts/capabilities or existingConceptCatalog).",
+      "3. When existingConceptCatalog contains an already-tracked concept that directly matches a prerequisite, reuse its exact concept id and slug.",
+      "4. When sourceExcerpts are supplied, ground concepts and rubrics directly in those uploaded passages.",
+    ].join("\n");
+
+    const edgeSchema = {
+      type: "OBJECT",
+      required: ["parentId", "prerequisiteId", "isBlocking", "requiredLevel"],
+      properties: {
+        parentId: { type: "STRING" },
+        prerequisiteId: { type: "STRING" },
+        isBlocking: { type: "BOOLEAN" },
+        requiredLevel: {
+          type: "STRING",
+          enum: ["awareness", "working_knowledge", "proficiency", "mastery"],
+        },
+      },
+    };
+
+    return {
+      systemInstruction: {
+        parts: [{ text: systemInstruction }],
+      },
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: JSON.stringify({
+                topic: input.topic,
+                outcomeStatement: input.outcomeStatement ?? "",
+                userDomainBackground: input.userDomainBackground ?? "general",
+                sourceExcerpts: (input.sourceExcerpts ?? []).slice(0, 12).map((s) => ({
+                  title: s.title,
+                  sectionHeading: s.sectionHeading,
+                  contentMarkdown: s.contentMarkdown.slice(0, 800),
+                })),
+                existingConceptCatalog: (input.existingConceptCatalog ?? []).slice(0, 40),
+              }),
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "OBJECT",
+          required: [
+            "title",
+            "outcomeStatement",
+            "domain",
+            "concepts",
+            "conceptEdges",
+            "capabilities",
+            "capabilityEdges",
+          ],
+          properties: {
+            title: { type: "STRING" },
+            outcomeStatement: { type: "STRING" },
+            domain: { type: "STRING" },
+            concepts: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                required: [
+                  "id",
+                  "slug",
+                  "title",
+                  "description",
+                  "domain",
+                  "targetLevel",
+                  "criterionId",
+                  "observableRubric",
+                  "binarySubchecks",
+                ],
+                properties: {
+                  id: { type: "STRING" },
+                  slug: { type: "STRING" },
+                  title: { type: "STRING" },
+                  description: { type: "STRING" },
+                  domain: { type: "STRING" },
+                  targetLevel: {
+                    type: "STRING",
+                    enum: ["awareness", "working_knowledge", "proficiency", "mastery"],
+                  },
+                  criterionId: { type: "STRING" },
+                  observableRubric: { type: "STRING" },
+                  binarySubchecks: {
+                    type: "ARRAY",
+                    items: { type: "STRING" },
+                  },
+                },
+              },
+            },
+            conceptEdges: {
+              type: "ARRAY",
+              items: edgeSchema,
+            },
+            capabilities: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                required: [
+                  "id",
+                  "title",
+                  "actionDescription",
+                  "sequenceOrder",
+                  "blockingConceptIds",
+                  "criterionId",
+                  "observableRubric",
+                  "binarySubchecks",
+                ],
+                properties: {
+                  id: { type: "STRING" },
+                  title: { type: "STRING" },
+                  actionDescription: { type: "STRING" },
+                  sequenceOrder: { type: "INTEGER" },
+                  blockingConceptIds: {
+                    type: "ARRAY",
+                    items: { type: "STRING" },
+                  },
+                  criterionId: { type: "STRING" },
+                  observableRubric: { type: "STRING" },
+                  binarySubchecks: {
+                    type: "ARRAY",
+                    items: { type: "STRING" },
+                  },
+                },
+              },
+            },
+            capabilityEdges: {
+              type: "ARRAY",
+              items: edgeSchema,
+            },
+          },
+        },
+      },
+    };
+  }
+
+  /**
+   * Synthesizes a structured curriculum DAG for any arbitrary topic (and optional uploaded sources)
+   * using `gemini-2.5-pro` structured output, falling back deterministically when offline.
+   */
+  public async synthesizeGoalCurriculum(
+    input: GoalCurriculumSynthesisInput
+  ): Promise<SynthesizedGoalCurriculum> {
+    if (!this.isConfiguredWithApiKey()) {
+      return this.deterministicFallback.synthesizeGoalCurriculum(input);
+    }
+
+    const payload = this.buildGoalSynthesisPayload(input);
+    const endpoint = `${this.baseUrl}/${this.proModel}:generateContent`;
+
+    try {
+      const response = await this.fetchFn(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25000),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Gemini Synthesis API HTTP ${response.status}`);
+      }
+
+      const data = (await response.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        throw new Error("Empty Gemini goal curriculum synthesis candidate text.");
+      }
+
+      const parsed = JSON.parse(rawText) as Omit<SynthesizedGoalCurriculum, "synthesisSource">;
+      if (!Array.isArray(parsed.concepts) || parsed.concepts.length === 0) {
+        throw new Error("Gemini synthesis returned zero concepts.");
+      }
+
+      return {
+        title: parsed.title || input.topic,
+        outcomeStatement:
+          parsed.outcomeStatement ||
+          input.outcomeStatement ||
+          `Demonstrate unaided mastery of ${input.topic}.`,
+        domain: parsed.domain || "custom",
+        synthesisSource: "gemini_live",
+        concepts: parsed.concepts,
+        conceptEdges: Array.isArray(parsed.conceptEdges) ? parsed.conceptEdges : [],
+        capabilities: Array.isArray(parsed.capabilities) ? parsed.capabilities : [],
+        capabilityEdges: Array.isArray(parsed.capabilityEdges) ? parsed.capabilityEdges : [],
+      };
+    } catch (err) {
+      if (this.fallbackToDeterministic) {
+        return this.deterministicFallback.synthesizeGoalCurriculum(input);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Computes dense semantic embeddings via Gemini `text-embedding-004` (`batchEmbedContents`)
+   * in bounded batches of `<=100` chunks, with automatic deterministic fallback when offline.
+   */
+  public async embedTexts(texts: string[]): Promise<number[][]> {
+    if (texts.length === 0) {
+      return [];
+    }
+    if (!this.isConfiguredWithApiKey()) {
+      return texts.map((t) => computeDeterministicEmbedding(t, 64));
+    }
+
+    const batchSize = 100;
+    const allVectors: number[][] = [];
+    const endpoint = `${this.baseUrl}/${this.embeddingModel}:batchEmbedContents`;
+
+    try {
+      for (let i = 0; i < texts.length; i += batchSize) {
+        const batch = texts.slice(i, i + batchSize);
+        const response = await this.fetchFn(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": this.apiKey,
+          },
+          body: JSON.stringify({
+            requests: batch.map((text) => ({
+              model: `models/${this.embeddingModel}`,
+              content: { parts: [{ text: text.slice(0, 8000) }] },
+            })),
+          }),
+          signal: AbortSignal.timeout(15000),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Gemini Embeddings API HTTP ${response.status}`);
+        }
+
+        const data = (await response.json()) as {
+          embeddings?: Array<{ values?: number[] }>;
+        };
+        if (!Array.isArray(data.embeddings) || data.embeddings.length !== batch.length) {
+          throw new Error("Gemini Embeddings API returned mismatched vector count.");
+        }
+        for (const item of data.embeddings) {
+          if (!Array.isArray(item.values) || item.values.length === 0) {
+            throw new Error("Gemini Embeddings API returned empty vector.");
+          }
+          allVectors.push(item.values);
+        }
+      }
+      return allVectors;
+    } catch (err) {
+      if (this.fallbackToDeterministic) {
+        return texts.map((t) => computeDeterministicEmbedding(t, 64));
       }
       throw err;
     }

@@ -11,6 +11,11 @@ import { fileURLToPath } from "node:url";
 import { dispatchWorkspaceAction } from "../app/api/workspace/[action]/route.ts";
 import { resolveWorkspacePage } from "../app/workspace/[goalId]/page-controller.ts";
 import { GeminiLLMProvider } from "../lib/llm/gemini-provider.ts";
+import {
+  AuthError,
+  resolveRequestUser,
+  type AuthMode,
+} from "./auth.ts";
 import { WorkspaceService } from "./workspace-service.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -50,47 +55,126 @@ export function loadDotEnvIfPresent(
 }
 
 const MAX_BODY_BYTES = 1_048_576;
+const MAX_PDF_BODY_BYTES = 100 * 1024 * 1024;
 
-async function readRawBody(req: http.IncomingMessage): Promise<string> {
+async function readRawBodyBuffer(
+  req: http.IncomingMessage,
+  maxBytes: number
+): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     totalBytes += buf.byteLength;
-    if (totalBytes > MAX_BODY_BYTES) {
-      throw new Error("Payload Too Large: request body exceeds 1 MB limit.");
+    if (totalBytes > maxBytes) {
+      throw new Error(
+        `Payload Too Large: request body exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit.`
+      );
     }
     chunks.push(buf);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
+}
+
+export interface HandleWorkspaceHttpOptions {
+  authMode?: AuthMode;
+  jwtSecret?: string;
 }
 
 export async function handleWorkspaceHttpRequest(
   request: Request,
-  service: WorkspaceService = new WorkspaceService(":memory:")
+  service: WorkspaceService = new WorkspaceService(":memory:"),
+  options: HandleWorkspaceHttpOptions = {}
 ): Promise<Response> {
   try {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
     if (pathname === "/" || pathname === "/workspace") {
+      const query = url.search || "";
       return new Response(null, {
         status: 302,
-        headers: { Location: "/workspace/GOAL-GIT-PR-01" },
+        headers: { Location: `/workspace/GOAL-GIT-PR-01${query}` },
       });
     }
 
+    const resolvedUser = resolveRequestUser(request, {
+      authMode: options.authMode,
+      defaultUserId: service.seeded.userId,
+      jwtSecret: options.jwtSecret,
+    });
+    service.ensureUserWorkspace(resolvedUser.userId, resolvedUser.authProvider);
+
     if (pathname.startsWith("/workspace/")) {
       const goalId = decodeURIComponent(pathname.slice("/workspace/".length));
-      const { html } = await resolveWorkspacePage({ params: { goalId } }, service);
+      const { html } = await resolveWorkspacePage(
+        { params: { goalId } },
+        service,
+        { userId: resolvedUser.userId, authMode: resolvedUser.authMode }
+      );
+      const headers: Record<string, string> = { "Content-Type": "text/html; charset=utf-8" };
+      if (resolvedUser.authMode === "local_uat" && url.searchParams.get("user")) {
+        headers["Set-Cookie"] = `lt_user=${encodeURIComponent(
+          resolvedUser.userId
+        )}; Path=/; SameSite=Lax`;
+      }
       return new Response(html, {
         status: 200,
-        headers: { "Content-Type": "text/html; charset=utf-8" },
+        headers,
       });
     }
 
     if (pathname.startsWith("/api/workspace/")) {
       const action = decodeURIComponent(pathname.slice("/api/workspace/".length));
+      const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
+
+      // Raw binary `application/pdf` streaming upload (`Slice 2A` — <=100 MB ceiling, zero Base64 overhead)
+      if (
+        request.method === "POST" &&
+        action === "upload-source" &&
+        contentType.startsWith("application/pdf")
+      ) {
+        const arrayBuf = await request.arrayBuffer();
+        if (arrayBuf.byteLength > MAX_PDF_BODY_BYTES) {
+          return new Response(
+            JSON.stringify({
+              error: "Payload Too Large: binary PDF upload exceeds 100 MB limit.",
+            }),
+            {
+              status: 413,
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+            }
+          );
+        }
+        const pdfBuffer = Buffer.from(arrayBuf);
+        const parsedTier = Number(request.headers.get("x-upload-trust-tier") ?? 4);
+        const validTier: 1 | 2 | 3 | 4 =
+          parsedTier === 1 || parsedTier === 2 || parsedTier === 3 || parsedTier === 4
+            ? parsedTier
+            : 4;
+        const result = await service.uploadWorkspacePdfBinary({
+          userId: resolvedUser.userId,
+          goalId: request.headers.get("x-upload-goal-id") ?? undefined,
+          sourceId: request.headers.get("x-upload-source-id") ?? undefined,
+          title:
+            request.headers.get("x-upload-title")?.trim() ||
+            "Uploaded PDF Reference Manual",
+          publisher:
+            request.headers.get("x-upload-publisher")?.trim() ||
+            "Learner Direct PDF Upload",
+          canonicalUrl: request.headers.get("x-upload-canonical-url") ?? undefined,
+          trustTier: validTier,
+          conflictNote: request.headers.get("x-upload-conflict-note") ?? undefined,
+          pdfBuffer,
+          synthesizeGoal:
+            (request.headers.get("x-upload-synthesize-goal") ?? "").toLowerCase() === "true",
+        });
+        return new Response(JSON.stringify(result), {
+          status: 200,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+        });
+      }
+
       let body: Record<string, unknown> = {};
       if (request.method === "POST") {
         const rawText = (await request.text()).trim();
@@ -134,7 +218,10 @@ export async function handleWorkspaceHttpRequest(
           }
         );
       }
-      const { status, payload } = await dispatchWorkspaceAction(action, body, service);
+      const { status, payload } = await dispatchWorkspaceAction(action, body, service, {
+        userId: resolvedUser.userId,
+        authMode: resolvedUser.authMode,
+      });
       return new Response(JSON.stringify(payload), {
         status,
         headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -146,6 +233,12 @@ export async function handleWorkspaceHttpRequest(
       headers: { "Content-Type": "application/json; charset=utf-8" },
     });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return new Response(JSON.stringify({ error: err.message }), {
+        status: err.status,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
     const rawMessage = err instanceof Error ? err.message : String(err);
     const sanitizedMessage = rawMessage.replace(
       /[A-Za-z]:\\[^\s"']+|\/(?:Users|home|var|etc|app|tmp)\/[^\s"']+/g,
@@ -163,15 +256,38 @@ export function createWorkspaceHttpServer(
 ): http.Server {
   return http.createServer(async (req, res) => {
     try {
-      const rawBody = req.method === "POST" ? await readRawBody(req) : undefined;
-      const webReq = new Request(
-        `http://${req.headers.host ?? "127.0.0.1"}${req.url ?? "/"}`,
-        {
-          method: req.method ?? "GET",
-          headers: { "Content-Type": "application/json" },
-          body: rawBody,
+      const reqUrl = req.url ?? "/";
+      const contentType = String(req.headers["content-type"] ?? "").toLowerCase();
+      const isBinaryPdfUpload =
+        req.method === "POST" &&
+        reqUrl.startsWith("/api/workspace/upload-source") &&
+        contentType.startsWith("application/pdf");
+
+      const rawBodyBuf =
+        req.method === "POST"
+          ? await readRawBodyBuffer(
+              req,
+              isBinaryPdfUpload ? MAX_PDF_BODY_BYTES : MAX_BODY_BYTES
+            )
+          : undefined;
+
+      const forwardedHeaders = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (typeof v === "string") {
+          forwardedHeaders.set(k, v);
+        } else if (Array.isArray(v)) {
+          forwardedHeaders.set(k, v.join(", "));
         }
-      );
+      }
+      if (!forwardedHeaders.has("content-type")) {
+        forwardedHeaders.set("content-type", "application/json");
+      }
+
+      const webReq = new Request(`http://${req.headers.host ?? "127.0.0.1"}${reqUrl}`, {
+        method: req.method ?? "GET",
+        headers: forwardedHeaders,
+        body: rawBodyBuf ? new Uint8Array(rawBodyBuf) : undefined,
+      });
       const webRes = await handleWorkspaceHttpRequest(webReq, service);
       const headersObj: Record<string, string> = {};
       webRes.headers.forEach((v, k) => {
@@ -181,7 +297,8 @@ export function createWorkspaceHttpServer(
       res.end(await webRes.text());
     } catch (err) {
       const message = err instanceof Error ? err.message : "Bad request";
-      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      const status = message.includes("Payload Too Large") ? 413 : 400;
+      res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ error: message }));
     }
   });

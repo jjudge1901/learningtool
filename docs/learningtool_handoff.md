@@ -2,22 +2,22 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "13"
+version: "14"
 created: 2026-11-01
-updated: 2026-11-13
+updated: 2026-11-30
 tool:    antigravity
-r_id:    R37
+r_id:    R42
 ---
 
 # learningtool — Handoff
 
-## Current State — R37 · 2026-11-13 20:45 · antigravity
-Goal:       Build both UI layout candidates (`ui-option-a` and `ui-option-b`) in parallel via isolated `share` git worktree subagents (`05e0a584-69ca-4728-abf4-374ef66c8c9a` and `38cb967b-29d4-40b2-88a3-1f6fb2fa824f`) and launch both live side-by-side (`port 3000` and `port 3001`) for owner comparison.
-State:      Completed parallel worktree builds on branch `ui-option-a` (`df2e75c` — Collapsible 2-Pane Split + Compact Scannable Topic Checklist + Plain-English Labels, `42/42` tests passing) and branch `ui-option-b` (`6289f6a` — Single-Stage Guided Flow across `1. 🗺️ Study Plan`, `2. 💬 Socratic Coach`, and `3. 📚 Library & Notes`, `42/42` tests passing); launched live UAT servers on `http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01` (`task-1132`, Option A) and `http://127.0.0.1:3001/workspace/GOAL-GIT-PR-01` (`task-1133`, Option B).
-Files:      `src/ui/workspace-renderer.ts` (branches `ui-option-a` & `ui-option-b`), `docs/learningtool_handoff.md` (`main`)
-Next step:  Await owner comparison of Option A (`http://127.0.0.1:3000/workspace/GOAL-GIT-PR-01`) vs. Option B (`http://127.0.0.1:3001/workspace/GOAL-GIT-PR-01`) to merge the winning UI (or a hybrid) into `main`.
+## Current State — R42 · 2026-11-30 22:21 · antigravity
+Goal:       Implement `Slice 2A` core engine functionality first (pausing UI/UX redesigns): NotebookLM-style custom any-topic & source-grounded goal synthesis, streaming binary `application/pdf` ingestion (`<=100 MB`), live Tavily web discovery + hybrid semantic/lexical retrieval, gated multi-user isolation (`AUTH_MODE=local_uat|supabase_jwt`), SQLite `WAL` mode, and `§34` bug telemetry.
+State:      Completed and verified `Slice 2A` across 13 files (`48/48` automated tests passing across 6 suites via `npm test`, including 6 new tests in `tests/slice2a-live-synthesis-and-uat.test.ts`); UI/UX redesigns remain parked per owner direction (`R41`).
+Files:      `src/db/schema.sql`, `src/db/store.ts`, `src/lib/llm/provider.ts`, `src/lib/llm/gemini-provider.ts`, `src/engine/goal-orchestrator.ts`, `src/engine/source-pipeline.ts`, `src/engine/socratic-tutor.ts`, `src/server/auth.ts`, `src/server/workspace-service.ts`, `src/server/app-server.ts`, `src/app/api/workspace/[action]/route.ts`, `src/app/workspace/[goalId]/page-controller.ts`, `src/ui/workspace-renderer.ts`, `tests/slice2a-live-synthesis-and-uat.test.ts`, `package.json`, `docs/learningtool_handoff.md`
+Next step:  Await owner direction on next core-engine priority: (A) test live NotebookLM-style topic/PDF synthesis & tutoring with a real `GEMINI_API_KEY`, (B) build `Slice 2B` (stateful Docker/Fly/Render packaging + async `SupabaseSyncBridge`), or (C) refine core Socratic pedagogy rules (e.g., Jane Street 1-question rule / Verified Cheat Sheet) before resuming UI/UX work.
 Blocked by: None.
-Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`).
+Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`); do not resume UI/UX redesigns before core functionality and principles are settled (`R41`).
 
 ## Locked Decisions
 - [2026-11-01] | R3 | Initialize `learningtool` with the full 5-folder standard scaffold (`docs/`, `scripts/`, `scratch/`, `data/`, `src/`) and unified single-file handoff (`docs/learningtool_handoff.md`) | Ruled out ad-hoc folder creation or session-only storage (`brain/<session>/`) to prevent missing git tracking and cross-chat amnesia.
@@ -38,5 +38,7 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-08] | R29 | Scope `Slice 2` `/kickoff_eng_review` (`docs/learningtool_design_plan.md` `v04`) across all 5 remaining V1 gaps (`G1–G5`), adopting raw binary `application/pdf` streaming, stateful `node:sqlite` WAL + async `SupabaseSyncBridge`, and deterministic DAG edge sanitization per independent `steel_and_straw_men` review (`b733f9c5-a16c-41d9-8046-a4dd09353f10`) | Ruled out `100 MB` Base64-in-JSON uploads (OOM risk) and stateless `vercel.json` SQLite deployments (cold-start data loss).
 - [2026-11-08] | R31 | Overhaul `src/ui/workspace-renderer.ts` with a default Daylight Reading Theme (`light` + persisted `dark` toggle), segmented sub-navigation tabs in Left & Right panes (`Topics`, `Capabilities`, `Evidence`, `+ Goal`, `Sources`, `Notes`, `+ Add / Review Sources`), a Source Document Filter Bar, collapsible `<details>` drawers for the 8-step PR diagram and Phase 0 presets, and a header `⚙️ Simulation & State Tools` dropdown | Eliminates vertical scroll overload and low-contrast dark-slate fatigue while keeping all DOM IDs and `data-testid` attributes in SSR HTML so all 42 automated tests pass (`42/42`).
 - [2026-11-13] | R37 | Build and verify both UI layout candidates in parallel on dedicated git branches (`ui-option-a` at `df2e75c` and `ui-option-b` at `6289f6a`) using isolated `share` git worktree subagents (`05e0a584-69ca-4728-abf4-374ef66c8c9a` and `38cb967b-29d4-40b2-88a3-1f6fb2fa824f`) and serve them side-by-side on ports `3000` and `3001` | Allows direct interactive A/B comparison in two browser tabs before merging the preferred design into `main`.
+- [2026-11-30] | R42 | Pause UI/UX redesigns and complete `Slice 2A` core engine functionality first (`NotebookLM`-style arbitrary-topic & source-grounded goal synthesis via `gemini-2.5-pro` + `sanitizeDependencyEdges` + deterministic fallback, raw binary `application/pdf` `/FlateDecode` streaming upload up to `100 MB`, live Tavily web discovery + hybrid semantic/lexical retrieval via `text-embedding-004`, gated multi-user isolation under `AUTH_MODE=local_uat|supabase_jwt`, SQLite `WAL` mode, and `§34` telemetry; `48/48` tests passing) | Owner directed that core functionality and principles must be solid before UI/UX polish and that custom any-topic synthesis should function similarly to NotebookLM.
 
 ## Corrections
+- [2026-11-30] | R41 | Built a compact 3-panel Option C UI mockup packed with internal project labels (`Option C · NotebookLM × Fenzo`, `PR Flow Machine`, `Studio`, `Active Checkpoint`) while core `Slice 2A` backend capabilities were still unbuilt | "im not sure what im looking at. also i want to make sure we are working on the core functionality and principals of the the tool before we start on the UI/UX" — prioritize core engine functionality and plain-English explanations before UI/UX polish | `AGENTS.core.md` §3a / project priority.
