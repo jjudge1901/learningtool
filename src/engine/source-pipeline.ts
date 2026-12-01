@@ -814,18 +814,26 @@ export class SourceAcquisitionPipeline {
     sourceId: string,
     llm?: LLMProvider
   ): Promise<number> {
-    if (!llm?.embedTexts) {
+    return this.computeAndStoreEmbeddingsForSources([sourceId], llm);
+  }
+
+  public async computeAndStoreEmbeddingsForSources(
+    sourceIds: string[],
+    llm?: LLMProvider
+  ): Promise<number> {
+    if (!llm?.embedTexts || sourceIds.length === 0) {
       return 0;
     }
+    const placeholders = sourceIds.map(() => "?").join(", ");
     const rows = this.store.db
       .prepare(
         `SELECT sc.id, s.title, sc.section_heading, sc.content_markdown
            FROM source_chunks sc
            JOIN sources s ON s.id = sc.source_id
-          WHERE sc.source_id = ?
+          WHERE sc.source_id IN (${placeholders})
           ORDER BY sc.id ASC`
       )
-      .all(sourceId) as Array<{
+      .all(...sourceIds) as Array<{
       id: string;
       title: string;
       section_heading: string;
@@ -955,6 +963,7 @@ export class SourceAcquisitionPipeline {
       }
 
       const ingested: IngestedSourceSummary[] = [];
+      const newSourceIds: string[] = [];
       for (const item of rawResults) {
         let parsedUrl: URL;
         try {
@@ -978,10 +987,14 @@ export class SourceAcquisitionPipeline {
           rawText: `# ${item.title.trim()}\n${item.content.trim()}`,
           nowIso: params.nowIso,
         });
-        if (!summary.deduplicatedExisting && options.llm) {
-          await this.computeAndStoreEmbeddingsForSource(summary.sourceId, options.llm);
+        if (!summary.deduplicatedExisting) {
+          newSourceIds.push(summary.sourceId);
         }
         ingested.push(summary);
+      }
+
+      if (newSourceIds.length > 0 && options.llm) {
+        await this.computeAndStoreEmbeddingsForSources(newSourceIds, options.llm);
       }
 
       return {

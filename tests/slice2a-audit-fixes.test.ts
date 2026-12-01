@@ -781,4 +781,53 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       `Expected embedTexts to start concurrently before evaluateCriterionAttempt ended; order was ${JSON.stringify(events)}`
     );
   });
+
+  it("P12: discoverPrimarySourcesWithTavily batches embeddings for all new sources in a single embedTexts call", async () => {
+    const svc = new WorkspaceService(":memory:");
+    let embedCallCount = 0;
+    const trackingLlm = {
+      async evaluateCriterionAttempt() {
+        throw new Error("unused");
+      },
+      async generateSocraticTurn() {
+        throw new Error("unused");
+      },
+      async embedTexts(texts: string[]) {
+        embedCallCount++;
+        return texts.map(() => new Array(64).fill(0.25));
+      },
+    };
+
+    const res = await svc.sourcePipeline.discoverPrimarySourcesWithTavily(
+      {
+        userId: svc.seeded.userId,
+        goalId: svc.seeded.goalId,
+        sourceSetId: svc.seeded.sourceSetId,
+        domainQuery: "sqlite wal",
+        nowIso: "2026-11-30T00:00:00Z",
+      },
+      {
+        tavilyApiKey: "fake-tavily-key",
+        llm: trackingLlm,
+        fetchFn: async () =>
+          new Response(
+            JSON.stringify({
+              results: [
+                { title: "SQLite WAL 1", url: "https://sqlite.org/wal.html", content: "# WAL\nDetails 1" },
+                { title: "SQLite WAL 2", url: "https://sqlite.org/pragma.html", content: "# Pragma\nDetails 2" },
+                { title: "SQLite WAL 3", url: "https://sqlite.org/lockingv3.html", content: "# Locking\nDetails 3" },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          ),
+      }
+    );
+
+    assert.equal(res.sources.length, 3);
+    assert.equal(
+      embedCallCount,
+      1,
+      `Expected 1 batched embedTexts call for 3 Tavily sources, got ${embedCallCount}`
+    );
+  });
 });
