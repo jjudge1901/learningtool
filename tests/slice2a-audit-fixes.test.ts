@@ -5,10 +5,12 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import zlib from "node:zlib";
 import { buildSupabaseMigrationSql } from "../scripts/export_supabase_migration.ts";
+import { LearningStore } from "../src/db/store.ts";
 import {
   GET as nextApiGet,
   POST as nextApiPost,
@@ -1106,5 +1108,19 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       `Expected #input-criterion-id to initialize to custom goal criterion ${firstConcept.criterion.id}`
     );
     assert.ok(html.includes('window.addEventListener("unhandledrejection"'));
+  });
+
+  it("P14: file-backed LearningStore configures PRAGMA synchronous = NORMAL alongside WAL mode", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lt-p14-"));
+    const dbFile = path.join(tmpDir, "test.db");
+    let store: LearningStore | null = null;
+    try {
+      store = new LearningStore(dbFile);
+      const syncRow = store.db.prepare("PRAGMA synchronous;").get() as { synchronous: number };
+      assert.equal(syncRow.synchronous, 1, "Expected PRAGMA synchronous = NORMAL (1) under WAL");
+    } finally {
+      store?.db.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

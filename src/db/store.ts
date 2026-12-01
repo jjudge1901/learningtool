@@ -172,6 +172,7 @@ export class LearningStore {
     this.db.exec("PRAGMA busy_timeout = 5000;");
     if (dbPath !== ":memory:") {
       this.db.exec("PRAGMA journal_mode = WAL;");
+      this.db.exec("PRAGMA synchronous = NORMAL;");
     }
     if (cachedSchemaSql === null) {
       const __dirname = path.dirname(fileURLToPath(import.meta.url));
