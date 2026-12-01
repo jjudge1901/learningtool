@@ -18,6 +18,7 @@ import {
   resolveWorkspacePage,
 } from "../src/app/workspace/[goalId]/page-controller.ts";
 import { extractTextFromPdfBuffer } from "../src/engine/source-pipeline.ts";
+import { handleWorkspaceHttpRequest } from "../src/server/app-server.ts";
 import { signHs256Jwt } from "../src/server/auth.ts";
 import { WorkspaceService } from "../src/server/workspace-service.ts";
 
@@ -326,5 +327,37 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       .all() as Array<{ id: string; email: string }>;
     assert.equal(rows.length, 2);
     assert.notEqual(rows[0].email, rows[1].email);
+  });
+
+  it("C16: malformed cookies, malformed URL percent-encoding, and JSON null JWT segments return clean 200/400/401 instead of 500", async () => {
+    const svc = new WorkspaceService(":memory:");
+
+    // 1. Unrelated cookie with literal % must not break routes with URIError
+    const cookieRes = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1/api/workspace/state", {
+        headers: { Cookie: "other=%E0%A4%A; lt_user=USR-UAT-01" },
+      }),
+      svc,
+      { authMode: "local_uat" }
+    );
+    assert.equal(cookieRes.status, 200);
+
+    // 2. Malformed URL path percent-encoding returns 400 (not 500)
+    const badPathRes = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1/api/workspace/%ZZ"),
+      svc,
+      { authMode: "local_uat" }
+    );
+    assert.equal(badPathRes.status, 400);
+
+    // 3. JWT with base64url("null") header/payload returns 401 AuthError (not 500 TypeError)
+    const nullJwtRes = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1/api/workspace/state", {
+        headers: { Authorization: "Bearer bnVsbA.bnVsbA.sig" },
+      }),
+      svc,
+      { authMode: "supabase_jwt", jwtSecret: "test-c16-secret" }
+    );
+    assert.equal(nullJwtRes.status, 401);
   });
 });

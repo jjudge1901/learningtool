@@ -239,6 +239,12 @@ export async function handleWorkspaceHttpRequest(
         headers: { "Content-Type": "application/json; charset=utf-8" },
       });
     }
+    if (err instanceof URIError) {
+      return new Response(JSON.stringify({ error: "Invalid URL encoding." }), {
+        status: 400,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
     const rawMessage = err instanceof Error ? err.message : String(err);
     const sanitizedMessage = rawMessage.replace(
       /[A-Za-z]:\\[^\s"']+|\/(?:Users|home|var|etc|app|tmp)\/[^\s"']+/g,

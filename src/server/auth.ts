@@ -44,7 +44,11 @@ function parseCookieHeader(cookieHeader: string | null): Record<string, string> 
       const k = part.slice(0, eq).trim();
       const v = part.slice(eq + 1).trim();
       if (k) {
-        out[k] = decodeURIComponent(v);
+        try {
+          out[k] = decodeURIComponent(v);
+        } catch {
+          out[k] = v;
+        }
       }
     }
   }
@@ -91,9 +95,24 @@ export function verifyHs256Jwt(token: string, secret: string): Record<string, un
   let header: { alg?: string };
   let payload: Record<string, unknown>;
   try {
-    header = JSON.parse(base64UrlDecode(headerB64).toString("utf8")) as { alg?: string };
-    payload = JSON.parse(base64UrlDecode(payloadB64).toString("utf8")) as Record<string, unknown>;
-  } catch {
+    const parsedHeader: unknown = JSON.parse(base64UrlDecode(headerB64).toString("utf8"));
+    const parsedPayload: unknown = JSON.parse(base64UrlDecode(payloadB64).toString("utf8"));
+    if (
+      !parsedHeader ||
+      typeof parsedHeader !== "object" ||
+      Array.isArray(parsedHeader) ||
+      !parsedPayload ||
+      typeof parsedPayload !== "object" ||
+      Array.isArray(parsedPayload)
+    ) {
+      throw new AuthError(401, "Invalid Bearer JWT JSON object structure.");
+    }
+    header = parsedHeader as { alg?: string };
+    payload = parsedPayload as Record<string, unknown>;
+  } catch (err) {
+    if (err instanceof AuthError) {
+      throw err;
+    }
     throw new AuthError(401, "Invalid Bearer JWT encoding.");
   }
   if (header.alg !== "HS256") {
