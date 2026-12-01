@@ -3,16 +3,394 @@ project: learningtool
 topic:   all-audit
 type:    review
 status:  active
-version: "02"
+version: "03"
 created: 2026-11-01
-updated: 2026-11-02
+updated: 2026-11-30
 tool:    antigravity
-r_id:    R22
+r_id:    R44
 ---
 
 # Read-Only Code Audit (`all` Lenses) — `learningtool`
 
 ### Summary
+- **Overall state:** All 48 automated tests across 6 suites pass (`883.68ms`) on `main` (`375a510` / `Slice 2A` `17cb588`), all SQL uses parameterized statements, and zero secrets exist in source, but new `Slice 2A` multi-user, PDF, and Gemini/Supabase paths introduce 11 High-severity isolation, crash, and DoS bugs.
+- **Biggest risk:** Cross-user IDOR flaws in `reviewCandidateSource` (`X9`) and `submitLearnerTurn`/`addReadingHighlightOrNote` (`X10`) allow reading and mutating another learner's private sources/activities, while unbounded `zlib.inflateSync` (`X8`, `935x` verified expansion) and 4x–5x `100 MB` PDF memory copies (`P9`) enable single-request OOM crashes.
+- **Recommended first fix:** Start with `X9` (`src/engine/source-pipeline.ts:545-584`, `src/server/workspace-service.ts:538-557, 1397-1419`), followed immediately by `X10`, `X8`, and multi-user PK crash fixes `C13`–`C15` — all `Low` change risk and self-contained.
+
+---
+
+### Coverage (Slice 2A — Commit `17cb588` / `375a510`)
+- **Read fully (`17 of 17` files under `src/`, `100%` line coverage across the 4 lens auditors):**
+  1. [schema.sql](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/schema.sql#L1-L343) (`1–343 of 343`)
+  2. [store.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/store.ts#L1-L252) (`1–252 of 252`)
+  3. [seed-git-goal.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/seed-git-goal.ts#L1-L530) (`1–530 of 530`)
+  4. [provider.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/lib/llm/provider.ts#L1-L602) (`1–602 of 602`)
+  5. [gemini-provider.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/lib/llm/gemini-provider.ts#L1-L662) (`1–662 of 662`)
+  6. [competency.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/competency.ts#L1-L597) (`1–597 of 597`)
+  7. [syllabus-router.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/syllabus-router.ts#L1-L615) (`1–615 of 615`)
+  8. [socratic-tutor.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/socratic-tutor.ts#L1-L533) (`1–533 of 533`)
+  9. [goal-orchestrator.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/goal-orchestrator.ts#L1-L767) (`1–767 of 767`)
+  10. [source-pipeline.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/source-pipeline.ts#L1-L841) (`1–841 of 841`)
+  11. [auth.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/auth.ts#L1-L227) (`1–227 of 227`)
+  12. [workspace-service.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/workspace-service.ts#L1-L1420) (`1–1420 of 1420`)
+  13. [app-server.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/app-server.ts#L1-L336) (`1–336 of 336`)
+  14. [workspace-renderer.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/ui/workspace-renderer.ts#L1-L2015) (`1–2015 of 2015`)
+  15. [route.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/api/workspace/[action]/route.ts#L1-L293) (`1–293 of 293`)
+  16. [page-controller.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/workspace/[goalId]/page-controller.ts#L1-L38) (`1–38 of 38`)
+  17. [page.tsx](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/workspace/[goalId]/page.tsx#L1-L24) (`1–24 of 24`)
+- **Additional project files read completely:** [package.json](file:///c:/Users/jjudg/.gemini/projects/learningtool/package.json#L1-L12), [backlog.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/backlog.md#L1-L10), [learningtool_handoff.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/docs/learningtool_handoff.md#L1-L45), [export_supabase_migration.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/scripts/export_supabase_migration.ts#L1-L272), [supabase_migration_v1.sql](file:///c:/Users/jjudg/.gemini/projects/learningtool/data/supabase_migration_v1.sql#L365-L561), [slice2a-live-synthesis-and-uat.test.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/tests/slice2a-live-synthesis-and-uat.test.ts#L1-L478).
+- **Skimmed / Skipped:** None (`0` source files skimmed or skipped). `tsc`, `eslint`, `knip`, `ts-prune`, `semgrep` are not installed; `npm audit` reports `0` dependencies (`package.json` has zero runtime/dev packages).
+- **Slice 2A Data-Flow Delta (Pass 1):**
+  - `Request` → `resolveRequestUser` (`src/server/auth.ts`, `AUTH_MODE=local_uat|supabase_jwt`) → `ensureUserWorkspace` → either raw binary `POST /api/workspace/upload-source` (`application/pdf` ≤ 100 MB → `extractTextFromPdfBuffer` → `ingestPdfBinaryUpload` → `embedTexts`), JSON `POST /api/workspace/create-goal` (`synthesizeAndCreateGoal` → `gemini-2.5-pro` + `sanitizeDependencyEdges`), JSON `POST /api/workspace/discover-sources` (`discoverPrimarySourcesWithTavily` → `classifyUrlTrustTier` → `embedTexts`), or `POST /api/workspace/turn` (`rankSourceChunksHybrid` → `gemini-2.5-flash`/`pro`).
+- **Test Command & Summary Result (Parent Agent):**
+  - `npm test` → `ℹ tests 48, ℹ suites 6, ℹ pass 48, ℹ fail 0, ℹ duration_ms 883.6843` (exit code `0`).
+- **Slice 2A Parallel Subagent & Pass 3 Refutation Audit Trail:**
+  - `crash` lens subagent: [conversation 1f10ade5-647f-41f7-aae4-e73b5a2941b9](conversation://1f10ade5-647f-41f7-aae4-e73b5a2941b9)
+  - `perf` lens subagent: [conversation 20b8f7b1-f74d-4eba-af59-13769ff1f773](conversation://20b8f7b1-f74d-4eba-af59-13769ff1f773)
+  - `structure` lens subagent: [conversation 602805df-e483-4073-8a29-7a92ef4bd7fe](conversation://602805df-e483-4073-8a29-7a92ef4bd7fe)
+  - `security` lens subagent: [conversation 07d8ff32-8ff4-4415-80f4-9b9f82848b25](conversation://07d8ff32-8ff4-4415-80f4-9b9f82848b25)
+  - Pass 3 Refutation Verifier subagent: [conversation 7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88](conversation://7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88) — **11 of 12** candidate High findings survived refutation; `P10` downgraded from High to Medium (speed/bandwidth bloat without crash/exploit/wrong output); `gemini-provider.ts:328-338` sub-citation in `C17` refuted (`generateSocraticTurn` already catches missing `tutorMessage` cleanly). Overlapping candidates were deduplicated (`C17` zlib bomb merged into `X8`; `S10`/`C19` Next.js drift merged into `X11`).
+
+---
+
+### Findings (Slice 2A — `17cb588`)
+
+| ID | Lens | Severity | Finding | Evidence | Risk if changed | Status |
+|:---|:---|:---|:---|:---|:---|:---|
+| **C13** | `crash` | **High** | Multi-user `sources.id` PK collision crashes User 2 uploading identical text/PDF/Tavily results (`SRC-UP-<hash8>`) and crashes User 3 running `discoverPrimarySourcesForDomain` | `src/engine/source-pipeline.ts:401-459` | Low | Open |
+| **C14** | `crash` | **High** | Multi-user `learning_goals.id` PK collision crashes User 2 on `+ Create Related Goal` (`GOAL-DOC-PR-02`), `+ Goal` default (`GOAL-PYTHON-CLI-01`), or pre-claimed `GOAL-GIT-<userId>` | `src/server/workspace-service.ts:263-269, 1004-1031`, `src/engine/goal-orchestrator.ts:467-484`, `src/ui/workspace-renderer.ts:1133-1134, 1934-1940` | Low | Open |
+| **C15** | `crash` | **High** | `ensureUserRecord` crashes with `UNIQUE constraint failed: users.email` on case-variant `userId` (`usr-uat-02` after `USR-UAT-02`) | `src/server/auth.ts:17, 194-227` | Low | Open |
+| **C16** | `crash` | **High** | Unhandled `URIError` in `parseCookieHeader` & URL path `decodeURIComponent`, plus `TypeError` in `verifyHs256Jwt` when JWT header/payload decodes to JSON `null` | `src/server/auth.ts:36-52, 91-120`, `src/server/app-server.ts:109, 128` | Low | Open |
+| **C17** | `crash` | **High** | Malformed (`blockingConceptIds` omitted) or 2-node cyclic Gemini synthesis output crashes `GoalOrchestrator.synthesizeAndCreateGoal` with `TypeError` / `Cyclic dependency detected`, bypassing `fallbackToDeterministic` | `src/lib/llm/gemini-provider.ts:569-586`, `src/engine/goal-orchestrator.ts:380-425, 456, 598` | Medium | Open |
+| **P9** | `perf` | **High** | `100 MB` binary PDF upload creates 4x–5x concurrent live memory copies (`chunks` + `Buffer.concat` + `new Uint8Array(rawBodyBuf)` + `request.arrayBuffer()` + `toString("latin1")` ≈ 400–500 MB per upload → OOM crash risk) plus synchronous `zlib.inflateSync`/regex event-loop stall | `src/server/app-server.ts:60-77, 137-149, 266-291`, `src/engine/source-pipeline.ts:177-208` | Low | Open |
+| **X8** | `security` | **High** | Unbounded synchronous `zlib.inflateSync` without `maxOutputLength` in `extractTextFromPdfBuffer` enables single-request zlib-bomb OOM DoS (`935x` verified amplification from 1,121-byte PDF → 1 MB) | `src/engine/source-pipeline.ts:190-203`, `src/server/app-server.ts:58` | Low | Open |
+| **X9** | `security` | **High** | Cross-user IDOR in `reviewCandidateSource` lacks `user_id` ownership check, letting User B approve User A's private source into User B's Source Set (reading its full `contentMarkdown`) or reject/hide it from User A | `src/engine/source-pipeline.ts:545-584`, `src/server/workspace-service.ts:538-557, 1397-1419` | Low | Open |
+| **X10** | `security` | **High** | Cross-user IDOR in `submitLearnerTurn` & `addReadingHighlightOrNote` lacks `user_id` ownership verification on `activityEventId` and `sourceChunkId`, leaking victim's Source Set text/citations and mutating victim's `activity_events` | `src/engine/socratic-tutor.ts:224-235, 274-290, 361-363, 451-454, 481-531`, `src/server/workspace-service.ts:832-879, 901-938` | Low | Open |
+| **X11** | `security` | **High** | Next.js App Router boundary drift & auth bypass: `page.tsx` omits auth/userId completely (serves `USR-PRIMARY-01` under `AUTH_MODE=supabase_jwt`); `route.ts` omits `MAX_BODY_BYTES`, `AuthError` `try/catch`, `ensureUserWorkspace(userId, authProvider)` (misclassifying `supabase_jwt` users under the 100-user `local_uat` cap), and PDF binary upload | `src/app/workspace/[goalId]/page.tsx:16-24`, `src/app/api/workspace/[action]/route.ts:227-293` | Low | Open |
+| **X12** | `security` | **High** | Supabase `SECURITY DEFINER` RPC `record_turn_and_recompute_route` bypasses RLS without checking `auth.uid()::text = p_user_id`, setting `SET search_path`, or revoking `PUBLIC`/`anon` execute; 6 tenant-linked tables (`source_sets`, `source_set_members`, `goal_concepts`, `demonstration_criteria`, `capability_dependencies`, `capability_concepts`) lack RLS | `scripts/export_supabase_migration.ts:54-66, 158-242`, `data/supabase_migration_v1.sql:371-383, 475-559` | Low | Open |
+| **C18** | `crash` | **Medium** | Non-atomic multi-step writes in `createGoalWithSynthesis` & `uploadWorkspacePdfBinary` leave orphaned goals/sources on failure, and `uploadWorkspacePdfBinary` attaches unapproved Tier 3 PDFs into `source_set_members` (while `submitLearnerTurn` does not filter `approval_status`) | `src/server/workspace-service.ts:1172-1209, 1272-1328`, `src/engine/socratic-tutor.ts:274-290` | Medium | Open |
+| **C19** | `crash` | **Medium** | `DeterministicRubricProvider.synthesizeGoalCurriculum` truncates `idPrefix` to 18 chars, silently colliding concept IDs across similarly-prefixed topics and attaching Goal 1's concepts to Goal 2 | `src/lib/llm/provider.ts:419-425, 510-523`, `src/engine/goal-orchestrator.ts:517-533` | Low | Open |
+| **C20** | `crash` | **Medium** | Unchecked `sourceId` in `reviewCandidateSource` throws `FOREIGN KEY constraint failed`, and empty `sharedConceptIds` in `createRelatedGoalWithKnowledgeReuse` throws `TypeError` on SQLite `NOT NULL` bind | `src/engine/source-pipeline.ts:555-577`, `src/engine/syllabus-router.ts:542-553`, `src/app/api/workspace/[action]/route.ts:213` | Low | Open |
+| **C21** | `crash` | **Medium** | One non-`http(s)` URL or non-string field in Tavily results aborts `discoverPrimarySourcesWithTavily` mid-batch after committing earlier sources, then returns fallback fixtures | `src/engine/source-pipeline.ts:785-839` | Low | Open |
+| **P10** | `perf` | **Medium** | Every mutating `POST` re-queries & serializes full unbounded `sourceChunks` (`33.8%` seeded / `94.6%` with 224 KB doc, unused by `renderFromWorkspace`), and SSR HTML duplicates full corpus into DOM + `<script id="initial-workspace-state">` *(downgraded from High in Pass 3)* | `src/server/workspace-service.ts:538-563, 881-884`, `src/ui/workspace-renderer.ts:32, 167-209, 1435, 1519-1634` | Low | Open |
+| **P11** | `perf` | **Medium** | Sequential 3-call LLM waterfall (`evaluateCriterionAttempt` → `embedTexts` → `generateSocraticTurn`) on every turn when Source Set has >6 chunks (seeded Git goal has 10 chunks with `NULL` embeddings) plus uncached per-turn `JSON.parse`/recompute | `src/engine/socratic-tutor.ts:266-315`, `src/engine/source-pipeline.ts:302-354`, `src/db/seed-git-goal.ts:184-187` | Low | Open |
+| **P12** | `perf` | **Medium** | Sequential per-source `embedTexts` loop in `discoverPrimarySourcesWithTavily` (5 API calls of 1 chunk instead of 1 batch) plus redundant double-embedding & double-chunking on ingestion | `src/engine/source-pipeline.ts:461-479, 662-722, 802-825`, `src/server/workspace-service.ts:1157-1209` | Low | Open |
+| **P13** | `perf` | **Medium** | `ensureUserWorkspace` runs 3x per `POST` for non-primary users (`suspected` latency) plus 8 unindexed full-table `SCAN`s (`learning_goals`, `sources`, `source_sets`, `learner_highlights_notes`, `demonstration_criteria`, `capabilities`, `learner_state_snapshots`) | `src/server/app-server.ts:106`, `src/server/workspace-service.ts:246-273, 334, 828`, `src/db/schema.sql:338-343` | Low | Open |
+| **S10** | `structure` | **Medium** | Silent exception swallowing & unlogged fallbacks in `GeminiLLMProvider` and `SourceAcquisitionPipeline` (`rules/70_coding.md` §2 loud-error default) | `src/lib/llm/gemini-provider.ts:285-290, 367-372, 587-592, 647-652`, `src/engine/source-pipeline.ts:331-340, 831-839` | Low | Open |
+| **S11** | `structure` | **Medium** | Shadowed legacy methods (`createGoalViaInterview`, `discoverWorkspaceSources`, 0 `src/` callers) and split sync/async ingestion causing 64-dim vs 768-dim embedding mismatch | `src/server/workspace-service.ts:1217-1252`, `src/engine/source-pipeline.ts:345-346` | Low | Open |
+| **S12** | `structure` | **Medium** | Duplicated active-activity lookup SQL (`834-842` & `903-911`) and silent fallback to `this.seeded.*` inside `WorkspaceService` | `src/server/workspace-service.ts:300, 326, 834-842, 903-911` | Medium | Open |
+| **S13** | `structure` | **Medium** | Triplicated Gemini `generateContent` fetch/parse pipeline, 3 duplicated DTO interface pairs (`provider.ts` vs `goal-orchestrator.ts`/`store.ts`), and double `new DeterministicRubricProvider()` instantiation | `src/lib/llm/gemini-provider.ts:225-249, 302-326, 543-567`, `src/engine/goal-orchestrator.ts:374-378` | Low | Open |
+| **X13** | `security` | **Medium** | `verifyHs256Jwt` accepts signed JWT tokens that omit the `exp` claim (infinite token lifetime) | `src/server/auth.ts:116-120` | Low | Open |
+| **X14** | `security` | **Medium** | `getActiveAuthMode` silently fails open to `local_uat` on unrecognized or mistyped `AUTH_MODE` values | `src/server/auth.ts:123-128` | Low | Open |
+| **X15** | `security` | **Medium** | `classifyUrlTrustTier` auto-accepts any arbitrary `docs.*` subdomain as Tier 1 Official | `src/engine/source-pipeline.ts:262-269, 785-839` | Low | Open |
+| **X16** | `security` | **Medium** | Cross-tenant leakage via global unscoped `concepts` catalog passed to Gemini synthesis and unscoped Tier 1/2 `sources` auto-linking across users | `src/engine/goal-orchestrator.ts:370-372, 499-509` | Medium | Open |
+| **X17** | `security` | **Medium** | Unbounded `learnerUtterance` / `sourceChunks` payloads sent to Gemini and missing DB validation on LLM-returned `blockingPrerequisiteConceptId` | `src/lib/llm/gemini-provider.ts:97-103, 168-184, 282`, `src/engine/socratic-tutor.ts:419-444` | Low | Open |
+| **X18** | `security` | **Medium** | `lt_user` cookie omits `HttpOnly` and HTTP responses omit basic security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) | `src/server/app-server.ts:115-124, 225-228` | Low | Open |
+| **C22** | `crash` | **Low** | All 17 client `postJson` handlers still omit `try/catch` (incomplete prior `C12` fix), and composer hidden inputs / `#btn-start-integration` hardcode Git IDs (`CON-BRANCH-ISOLATION`, `CRIT-BRANCH-ISOLATION`, `CAP-REMOTE-PR`) on custom/non-Git goals | `src/ui/workspace-renderer.ts:1167, 1250-1252, 1726-2010` | Low | Open |
+| **P14** | `perf` | **Low** | SQLite `WAL` mode leaves `PRAGMA synchronous` at default `FULL` instead of `NORMAL` (`suspected`) | `src/db/store.ts:138-145` | Low | Open |
+| **P15** | `perf` | **Low** | Unbounded `SourceAcquisitionPipeline.pendingConflictNotes` Map retention (populated even for auto-accepted sources, never `.delete()`d) | `src/engine/source-pipeline.ts:358, 438-440, 560-577` | Low | Open |
+| **S14** | `structure` | **Low** | `#uat-user-selector` omits seeded `USR-PRIMARY-01` | `src/ui/workspace-renderer.ts:996-1000` | Low | Open |
+| **S15** | `structure` | **Low** | Dead regexes `tjArrayRegex`/`tjSingleRegex`, unreachable `"Web Reference"` fallback, and unused CSS selectors | `src/engine/source-pipeline.ts:143-146, 167-168, 803-808`, `src/ui/workspace-renderer.ts:526-528, 646-649` | Low | Open |
+
+---
+
+### Detail — High Severity Only (Slice 2A)
+
+#### 1. `X9` — Cross-User IDOR in `reviewCandidateSource` (`src/engine/source-pipeline.ts:545-584`, `src/server/workspace-service.ts:538-557, 1397-1419`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/engine/source-pipeline.ts:555-569
+  return this.store.transaction(() => {
+    this.store.db
+      .prepare(`UPDATE sources SET approval_status = ? WHERE id = ?`)
+      .run(params.decision, params.sourceId);
+
+    if (params.decision === "approved") {
+      const preservedConflict =
+        params.conflictNote ?? this.pendingConflictNotes.get(params.sourceId) ?? "";
+      this.store.db
+        .prepare(
+          `INSERT OR REPLACE INTO source_set_members
+            (source_set_id, source_id, context_role, conflict_note)
+           VALUES (?, ?, 'industry_practice', ?)`
+        )
+        .run(params.sourceSetId, params.sourceId, preservedConflict);
+    }
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `X9_idor: { attackerReadVictimSecret: true, victimStillSeesAfterAttackerReject: false }`.
+- **Why It Matters:** Any learner can call `POST /api/workspace/review-source` with another learner's `sourceId` to attach that private source to their own Source Set and read its full `contentMarkdown`, or pass `decision: "rejected"` to hide the victim's source from the victim's workspace.
+- **Fix Plan:**
+  - **What changes:** Pass `userId` into `reviewCandidateSource`, verify `SELECT id FROM sources WHERE id = ? AND user_id = ?` before updating (throw a clear 403/404 domain error if missing), and add `AND s.user_id = ?` to `getWorkspaceState`'s `source_chunks` query (`src/server/workspace-service.ts:554`).
+  - **What must not change:** Approving or rejecting a learner's own Tier 3 candidate sources (`tests/slice1b-ingestion-and-voice.test.ts`).
+  - **How it will be checked:** Add a multi-user test in `tests/slice2a-live-synthesis-and-uat.test.ts` proving User B receives an error when calling `reviewWorkspaceSource` on User A's `sourceId`, and User A's source stays untouched.
+
+---
+
+#### 2. `X10` — Cross-User IDOR in `submitLearnerTurn` & `addReadingHighlightOrNote` (`src/engine/socratic-tutor.ts:224-235, 274-290, 361-363, 451-454, 481-531`, `src/server/workspace-service.ts:832-879, 901-938`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/engine/socratic-tutor.ts:224-234
+  const actRow = this.store.db
+    .prepare(`SELECT current_assistance_level, source_set_id FROM activity_events WHERE id = ?`)
+    .get(params.activityEventId) as ...
+  ```
+  ```ts
+  // src/engine/socratic-tutor.ts:498-506
+  const chunk = this.store.db
+    .prepare(
+      `SELECT sc.id AS chunkId, s.title AS sourceTitle, ...
+         FROM source_chunks sc
+         JOIN sources s ON s.id = sc.source_id
+        WHERE sc.id = ?`
+    )
+    .get(params.sourceChunkId) as ...
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `X10_idor: { turnLeakedSecretText: true, turnLeakedCitationTitle: true, victimActMutatedTo: { current_assistance_level: 'solution_revealed', status: 'started' }, noteLeakedSourceTitle: 'Victim Secret Manual' }`.
+- **Why It Matters:** Passing another user's `activityEventId` (`ACT-001`, etc.) to `POST /api/workspace/turn` loads the victim's Source Set chunks into the tutor response (leaking private text and citations) and overwrites the victim's `activity_events` row; passing another user's `sourceChunkId` to `POST /api/workspace/note` returns the victim's source metadata.
+- **Fix Plan:**
+  - **What changes:** Scope `SELECT ... FROM activity_events WHERE id = ? AND user_id = ?` and `UPDATE activity_events ... WHERE id = ? AND user_id = ?` in `SocraticTutorEngine.submitLearnerTurn`, add `AND s.user_id = ? AND s.approval_status IN ('auto_accepted', 'approved')` when loading `rawSourceChunks`, and verify both `sourceChunkId` (`s.user_id = ?`) and `activityEventId` (`user_id = ?`) before inserting in `addReadingHighlightOrNote`.
+  - **What must not change:** Valid single-user turns and notes across all 6 existing test suites.
+  - **How it will be checked:** Add cross-user IDOR regression tests in `tests/slice2a-live-synthesis-and-uat.test.ts` asserting User B cannot reference User A's `activityEventId` or `sourceChunkId`.
+
+---
+
+#### 3. `X8` — Unbounded Synchronous `zlib.inflateSync` Decompression Bomb DoS (`src/engine/source-pipeline.ts:190-203`, `src/server/app-server.ts:58`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/engine/source-pipeline.ts:190-200
+  const streamRe = /stream\r?\n([\s\S]*?)\r?\n?endstream/g;
+  let match: RegExpExecArray | null;
+  while ((match = streamRe.exec(latin)) !== null) {
+    const rawStreamBytes = Buffer.from(match[1], "latin1");
+    let decoded = match[1];
+    try {
+      const inflated = zlib.inflateSync(rawStreamBytes);
+      decoded = inflated.toString("utf8");
+    } catch {
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `X8_zlib_amplification: { pdfInputBytes: 1121, extractedTextBytes: 1048576, ratio: '935x' }`.
+- **Why It Matters:** `zlib.inflateSync` has no `maxOutputLength` and no cumulative output cap across streams. A ~1 MB compressed PDF payload can synchronously inflate to >1 GB, blocking the event loop and crashing Node with OOM despite the 100 MB request-body ceiling.
+- **Fix Plan:**
+  - **What changes:** Pass `{ maxOutputLength: MAX_SINGLE_STREAM_BYTES }` (e.g., `8 * 1024 * 1024`) to `zlib.inflateSync`, enforce a cumulative extracted byte cap (e.g., `32 * 1024 * 1024`) across all streams in `extractTextFromPdfBuffer`, and throw a loud descriptive error if exceeded (instead of silently falling into `catch`).
+  - **What must not change:** Normal `/FlateDecode` PDF text extraction verified in `tests/slice2a-live-synthesis-and-uat.test.ts`.
+  - **How it will be checked:** Add a unit test passing a high-ratio compressed PDF stream into `extractTextFromPdfBuffer` and asserting a bounded error is thrown rather than unbounded expansion.
+
+---
+
+#### 4. `P9` — 4x–5x Concurrent Memory Amplification on `100 MB` PDF Uploads & Sync Event-Loop Stall (`src/server/app-server.ts:60-77, 137-149, 266-291`, `src/engine/source-pipeline.ts:177-208`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/server/app-server.ts:266-290
+  const rawBodyBuf = req.method === "POST"
+    ? await readRawBodyBuffer(req, isBinaryPdfUpload ? MAX_PDF_BODY_BYTES : MAX_BODY_BYTES)
+    : undefined;
+  ...
+  const webReq = new Request(`http://${req.headers.host ?? "127.0.0.1"}${reqUrl}`, {
+    method: req.method ?? "GET",
+    headers: forwardedHeaders,
+    body: rawBodyBuf ? new Uint8Array(rawBodyBuf) : undefined,
+  });
+  ```
+  ```ts
+  // src/server/app-server.ts:137, 149 & src/engine/source-pipeline.ts:186
+  const arrayBuf = await request.arrayBuffer();
+  const pdfBuffer = Buffer.from(arrayBuf);
+  ...
+  const latin = pdfBuffer.toString("latin1");
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `P9_distinct_copies: { rawBytes: 5242880, u8Copied: true, arrayBufCopied: true }`.
+- **Why It Matters:** `new Uint8Array(rawBodyBuf)` copies the entire `Buffer` instead of sharing its backing `ArrayBuffer`, `request.arrayBuffer()` copies it again, and `pdfBuffer.toString("latin1")` allocates another full copy—peaking at ~400–500 MB live RAM per 100 MB PDF upload (OOM crash on 512 MB containers or concurrent uploads) while blocking the event loop on synchronous inflation/regex scanning.
+- **Fix Plan:**
+  - **What changes:** In `createWorkspaceHttpServer`, pass a zero-copy view (`new Uint8Array(rawBodyBuf.buffer, rawBodyBuf.byteOffset, rawBodyBuf.byteLength)`) or bypass `Request` re-buffering by passing the raw `Buffer` directly to a dedicated PDF handler; in `extractTextFromPdfBuffer`, scan `stream`/`endstream` boundaries directly on `pdfBuffer` via `Buffer.indexOf` (eliminating `pdfBuffer.toString("latin1")`) and use async `zlib.inflate` (promisified) with `maxOutputLength` (`X8`).
+  - **What must not change:** `POST /api/workspace/upload-source` HTTP status codes, headers, and extracted chunk text.
+  - **How it will be checked:** Verify zero-copy buffer handling and async bounded PDF parsing with an automated test in `tests/slice2a-live-synthesis-and-uat.test.ts`.
+
+---
+
+#### 5. `C13` — Multi-User `sources.id` Primary Key Collision (`src/engine/source-pipeline.ts:401-459`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/engine/source-pipeline.ts:424-436
+  let sourceId =
+    existing?.id ??
+    input.sourceId ??
+    `SRC-UP-${contentHash.slice(0, 8).toUpperCase()}`;
+
+  if (!existing && input.sourceId) {
+    const idCollision = this.store.db
+      .prepare(`SELECT id FROM sources WHERE id = ?`)
+      .get(input.sourceId) as { id: string } | undefined;
+    if (idCollision) {
+      sourceId = `${input.sourceId}-${contentHash.slice(0, 6).toUpperCase()}`;
+    }
+  }
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `C13_upload_u2: UNIQUE constraint failed: sources.id` and `C13_discover_u3: UNIQUE constraint failed: sources.id`.
+- **Why It Matters:** Because `existing` filters by `user_id = ?`, User 2 uploading the same text/PDF or discovering the same Tavily result computes the identical `SRC-UP-<hash8>` and crashes with `UNIQUE constraint failed: sources.id`. Even with `input.sourceId`, User 3 collides on the single `-<hash6>` suffix during `discoverPrimarySourcesForDomain`.
+- **Fix Plan:**
+  - **What changes:** Always check `SELECT id FROM sources WHERE id = ?` whenever `!existing` (whether or not `input.sourceId` was passed), and derive a user-scoped or unique collision suffix (e.g., incorporating a short hash of `userId` plus counter fallback) guaranteed not to exist in `sources`.
+  - **What must not change:** Same-user SHA-256 deduplication (`deduplicatedExisting: true`) and existing seeded/single-user source IDs.
+  - **How it will be checked:** Add a multi-user test verifying Users 1, 2, and 3 can all upload the exact same document/PDF and run `discoverPrimarySourcesForDomain` without PK collisions.
+
+---
+
+#### 6. `C14` — Multi-User `learning_goals.id` Primary Key Collisions (`src/server/workspace-service.ts:263-269, 1004-1031`, `src/engine/goal-orchestrator.ts:467-484`, `src/ui/workspace-renderer.ts:1133-1134, 1934-1940`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/server/workspace-service.ts:1004-1016
+  const newGoalId = params?.newGoalId ?? "GOAL-DOC-PR-02";
+  const existing = this.store.db
+    .prepare(`SELECT id FROM learning_goals WHERE id = ? AND user_id = ?`)
+    .get(newGoalId, activeUserId) as { id: string } | undefined;
+  ...
+  const reuseSummary = this.router.createRelatedGoalWithKnowledgeReuse({ userId: activeUserId, newGoalId, ... });
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `C14_related_u2: UNIQUE constraint failed: learning_goals.id`, `C14_template_u2: UNIQUE constraint failed: learning_goals.id`, `C14_preclaimed_u99: UNIQUE constraint failed: learning_goals.id`.
+- **Why It Matters:** `learning_goals.id` is a global primary key. User 2 clicking `+ Create Related Goal` or `+ Goal` (which defaults to `GOAL-PYTHON-CLI-01`) crashes with `UNIQUE constraint failed: learning_goals.id`, and any user can permanently DoS `USR-UAT-99`'s workspace provisioning by pre-creating `GOAL-GIT-USR-UAT-99`.
+- **Fix Plan:**
+  - **What changes:** Add a helper in `WorkspaceService` that detects when a requested/default `goalId` is already owned by a *different* user and either namespaces default goal IDs per non-primary user (`GOAL-DOC-PR-02-${activeUserId}`, unique starter ID in `ensureUserWorkspace`) or auto-suffixes colliding custom goal IDs cleanly while returning a clear conflict error if an explicit collision cannot be resolved.
+  - **What must not change:** Existing single-user `GOAL-DOC-PR-02` and `GOAL-PYTHON-CLI-01` behavior for `USR-PRIMARY-01` (`tests/slice1a2-workspace-ui.test.ts`, `tests/slice1b-ingestion-and-voice.test.ts`).
+  - **How it will be checked:** Add multi-user tests creating related goals, template goals, and pre-claimed starter IDs across two users without SQLite PK crashes.
+
+---
+
+#### 7. `C15` — Case-Variant `userId` Crashes `ensureUserRecord` with `UNIQUE constraint failed: users.email` (`src/server/auth.ts:17, 194-227`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/server/auth.ts:200-224
+  const existing = store.db.prepare(`SELECT id FROM users WHERE id = ?`).get(userId) as { id: string } | undefined;
+  if (existing) { return { created: false }; }
+  ...
+  store.db
+    .prepare(`INSERT INTO users (id, email, ...) VALUES (?, ?, NULL, '', ?, ?)`)
+    .run(userId, `${userId.toLowerCase()}@uat.learningtool.local`, authProvider, nowIso);
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `C15_case_variant: UNIQUE constraint failed: users.email`.
+- **Why It Matters:** `USER_ID_REGEX` allows mixed case, SQLite `id = ?` is case-sensitive, and `email` is lowercased and `UNIQUE`. Any request using `usr-uat-02` after `USR-UAT-02` exists crashes with HTTP 500.
+- **Fix Plan:**
+  - **What changes:** Check `SELECT id FROM users WHERE id = ? OR LOWER(email) = LOWER(?)` or include a deterministic case-preserving hash suffix in the generated synthetic email (or canonicalize `local_uat` IDs consistently) so distinct valid `userId`s never collide on `users.email`.
+  - **What must not change:** Valid `USR-UAT-01` / `USR-UAT-02` isolation and the `<=100` UAT cap.
+  - **How it will be checked:** Add a test provisioning `USR-UAT-02` followed by `usr-uat-02` without HTTP 500.
+
+---
+
+#### 8. `C16` — Unhandled `URIError` in Cookie/Path Decoding & `TypeError` in `verifyHs256Jwt` (`src/server/auth.ts:36-52, 91-120`, `src/server/app-server.ts:109, 128`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/server/auth.ts:44-48 & 93-99
+  if (k) { out[k] = decodeURIComponent(v); }
+  ...
+  header = JSON.parse(base64UrlDecode(headerB64).toString("utf8")) as { alg?: string };
+  payload = JSON.parse(base64UrlDecode(payloadB64).toString("utf8")) as Record<string, unknown>;
+  if (header.alg !== "HS256") {
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `C16_cookie_err: URIError: URI malformed | http: 500`, `C16_url_http: 500 {"error":"URI malformed"}`, `C16_jwt_null_err: TypeError: Cannot read properties of null (reading 'alg') | http: 500`.
+- **Why It Matters:** Any browser sending an unrelated localhost cookie containing a literal `%` breaks every route with HTTP 500; malformed URL paths return 500 instead of 400; and a crafted JWT with `null` JSON segments throws an unhandled `TypeError` (500 instead of 401 `AuthError`, and completely uncaught in Next.js `route.ts`).
+- **Fix Plan:**
+  - **What changes:** Wrap `decodeURIComponent(v)` in `parseCookieHeader` with a `try/catch` (keeping raw `v` on malformed non-`lt_user` cookies), wrap `decodeURIComponent` in `app-server.ts:109, 128` returning HTTP 400 on `URIError`, and validate `header && typeof header === "object" && !Array.isArray(header)` and `payload && typeof payload === "object" && !Array.isArray(payload)` in `verifyHs256Jwt` (throwing `AuthError(401)` otherwise).
+  - **What must not change:** Valid cookie parsing, valid URL routing, and valid HS256 JWT verification.
+  - **How it will be checked:** Add tests for `Cookie: foo=%E0%A4%A`, `GET /api/workspace/%ZZ`, and `Authorization: Bearer bnVsbA.bnVsbA.sig` asserting clean 200/400/401 responses instead of 500/`TypeError`.
+
+---
+
+#### 9. `C17` — Unvalidated or 2-Node Cyclic Gemini Synthesis Output Crashes `GoalOrchestrator` (`src/lib/llm/gemini-provider.ts:569-586`, `src/engine/goal-orchestrator.ts:380-425, 456, 598`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/engine/goal-orchestrator.ts:400-409
+  const sanitizedCapabilities: ProposedCapabilitySpec[] = synthesized.capabilities.map((cap) => {
+    const validBlocking = cap.blockingConceptIds.filter((cid) => validConceptIds.has(cid));
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `C18_missing_blockingConceptIds: TypeError: Cannot read properties of undefined (reading 'filter')` and `C18_2node_concept_cycle: Error: Cyclic dependency detected in graph: CON-X1 -> CON-X2 -> CON-X1` (both even with `fallbackToDeterministic: true`). *(Note: Pass 3 refuted the earlier `generateSocraticTurn` sub-claim — `gemini-provider.ts:328-338` already falls back cleanly.)*
+- **Why It Matters:** `sanitizeDependencyEdges` only strips self-loops, unknown IDs, and duplicates; a live Gemini response containing a 2-node cycle or omitting `blockingConceptIds` bypasses `GeminiLLMProvider`'s `try/catch` fallback and crashes goal creation with HTTP 500.
+- **Fix Plan:**
+  - **What changes:** Validate synthesized concept/capability item shapes inside `GeminiLLMProvider.synthesizeGoalCurriculum` (so malformed LLM output triggers `fallbackToDeterministic`), guard `Array.isArray(cap.blockingConceptIds)` in `GoalOrchestrator`, and upgrade `sanitizeDependencyEdges` (or add a cycle-breaking pass in `synthesizeAndCreateGoal`) to drop back-edges that would introduce a cycle before `detectCycles`, with a fallback to `DeterministicRubricProvider` if `conductGoalCreationInterview` fails on live synthesis output.
+  - **What must not change:** Strict `detectCycles()` rejection on explicit manual/template DAG calls (`tests/slice1b-ingestion-and-voice.test.ts`).
+  - **How it will be checked:** Add tests feeding a missing-`blockingConceptIds` mock Gemini response and a 2-node cyclic mock Gemini response into `synthesizeAndCreateGoal` and asserting clean acyclic goal creation.
+
+---
+
+#### 10. `X11` — Next.js App Router Auth Bypass & Boundary Drift (`src/app/workspace/[goalId]/page.tsx:16-24`, `src/app/api/workspace/[action]/route.ts:227-293`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```ts
+  // src/app/workspace/[goalId]/page.tsx:16-18
+  export default async function WorkspaceGoalPage(props: WorkspacePageProps) {
+    const { viewModel, html } = await resolveWorkspacePage(props);
+  ```
+  ```ts
+  // src/app/api/workspace/[action]/route.ts:231-254
+  const resolvedUser = resolveRequestUser(request);
+  ...
+  const { status, payload } = await dispatchWorkspaceAction(
+    action, body, getSharedWorkspaceService(),
+    { userId: resolvedUser.userId, authMode: resolvedUser.authMode }
+  );
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `X11_nextjs: { pageReturnedUserIdUnderSupabaseJwt: 'USR-PRIMARY-01', routeGetUnauthThrewUnhandled: 'AuthError(401)...', jwtUserSavedAuthProvider: { id: 'JWT-USER-01', auth_provider: 'local_uat' }, routePostPdfStatus: 400 }`.
+- **Why It Matters:** When deployed through the Next.js App Router entry points, `page.tsx` bypasses `AUTH_MODE=supabase_jwt` and serves `USR-PRIMARY-01`'s workspace to unauthenticated callers; `route.ts` lacks `MAX_BODY_BYTES` (regressing `X4`), lacks `try/catch` around `AuthError`, omits `ensureUserWorkspace(userId, authProvider)` (locking out `supabase_jwt` users at the 100-user `local_uat` cap), and rejects binary PDF uploads.
+- **Fix Plan:**
+  - **What changes:** Route `POST`/`GET` in `src/app/api/workspace/[action]/route.ts` through the same shared auth, `ensureUserWorkspace(..., authProvider)`, `MAX_BODY_BYTES`, binary PDF, and `AuthError` handling used in `app-server.ts` (extracting a shared helper rather than duplicating), and require an explicit authenticated request/session context in `WorkspaceGoalPage` / `resolveWorkspacePage` when `AUTH_MODE=supabase_jwt`.
+  - **What must not change:** Existing `handleWorkspaceHttpRequest` and `dispatchWorkspaceAction` signatures and test behavior.
+  - **How it will be checked:** Add tests calling `route.ts` `GET`/`POST` and `WorkspaceGoalPage` under `AUTH_MODE=supabase_jwt` verifying 401 handling, `auth_provider='supabase_jwt'`, body-size enforcement, and PDF upload parity.
+
+---
+
+#### 11. `X12` — Supabase `SECURITY DEFINER` RPC Bypasses RLS & 6 Tenant Tables Lack RLS (`scripts/export_supabase_migration.ts:54-66, 158-242`, `data/supabase_migration_v1.sql:371-383, 475-559`)
+- **Evidence (Quoted Code & Pass 3 Reproduction):**
+  ```sql
+  -- data/supabase_migration_v1.sql:475-505, 559
+  CREATE OR REPLACE FUNCTION record_turn_and_recompute_route(
+    p_observation_id TEXT, p_user_id TEXT, p_goal_id TEXT, ...
+  ) RETURNS INTEGER AS $$
+  ...
+  $$ LANGUAGE plpgsql SECURITY DEFINER;
+  ```
+  - Pass 3 Verifier output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`): `X12_tables_without_RLS: ['concepts', 'concept_dependencies', 'capability_dependencies', 'capability_concepts', 'goal_concepts', 'demonstration_criteria', 'source_sets', 'source_set_members', 'product_decision_log']` and `X12_rpc_checks: { isSecurityDefiner: true, hasAuthUidCheck: false, hasSetSearchPath: false, hasRevokePublicOrAnon: false }`.
+- **Why It Matters:** When exported to Supabase/PostgREST (`Slice 2B`), any authenticated or anonymous caller invoking `rpc('record_turn_and_recompute_route', { p_user_id: '<victim>', ... })` executes with definer privileges, bypassing RLS completely to inject fake evidence observations and overwrite another learner's competency/syllabus route; meanwhile 6 tenant-linked tables (`source_sets`, `source_set_members`, `goal_concepts`, `demonstration_criteria`, `capability_dependencies`, `capability_concepts`) are exposed without RLS.
+- **Fix Plan:**
+  - **What changes:** In `scripts/export_supabase_migration.ts` (and re-export `data/supabase_migration_v1.sql`), add `IF auth.uid() IS NULL OR auth.uid()::text <> p_user_id THEN RAISE EXCEPTION 'Forbidden: caller does not match p_user_id'; END IF;` plus goal ownership verification, add `SET search_path = public, pg_temp`, add `REVOKE ALL ON FUNCTION record_turn_and_recompute_route(...) FROM PUBLIC, anon; GRANT EXECUTE ... TO authenticated;`, and enable RLS + owner policies on `source_sets`, `source_set_members`, `goal_concepts`, `demonstration_criteria`, `capability_dependencies`, and `capability_concepts`.
+  - **What must not change:** Existing migration SQL assertions in `tests/slice1c-gemini-and-supabase.test.ts`.
+  - **How it will be checked:** Run `npm run export:supabase` and add SQL assertions in `tests/slice1c-gemini-and-supabase.test.ts` verifying `auth.uid()::text <> p_user_id`, `SET search_path`, `REVOKE ALL`, and `ENABLE ROW LEVEL SECURITY` on all 6 tables.
+
+---
+
+### Pass 3 Verbatim Refutation Output (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`)
+
+```text
+# Batch 1 — C13, C14, C15, C16, C17 (originally C18)
+C13_upload_u2: UNIQUE constraint failed: sources.id
+C13_discover_u3: UNIQUE constraint failed: sources.id
+C14_related_u2: UNIQUE constraint failed: learning_goals.id
+C14_template_u2: UNIQUE constraint failed: learning_goals.id
+C14_preclaimed_u99: UNIQUE constraint failed: learning_goals.id
+C15_case_variant: UNIQUE constraint failed: users.email
+C16_cookie_err: URIError: URI malformed | http: 500 {"error":"URI malformed"}
+C16_url_http: 500 {"error":"URI malformed"}
+C16_jwt_null_err: TypeError: Cannot read properties of null (reading 'alg') | http: 500 {"error":"Cannot read properties of null (reading 'alg')"}
+C18_missing_blockingConceptIds: TypeError: Cannot read properties of undefined (reading 'filter')
+C18_2node_cycle: Error: FOREIGN KEY constraint failed
+C18_socratic_missing_tutorMessage: FALLBACK_OK(len=102)
+
+# Batch 2 — C17 (2-node cycle), P9, P10, X8, X9, X10, X11
+C18_2node_concept_cycle: Error: Cyclic dependency detected in graph: CON-X1 -> CON-X2 -> CON-X1
+P9_distinct_copies: { rawBytes: 5242880, u8Copied: true, arrayBufCopied: true }
+P10_metrics: { seededPct: '33.8%', loadedFullBytes: 244388, loadedChunksBytes: 231171, loadedPct: '94.6%', ssrHtmlBytes: 572130, phraseOccurrencesInSsrHtml: 16003 }
+X8_zlib_amplification: { pdfInputBytes: 1121, extractedTextBytes: 1048576, ratio: '935x' }
+X9_idor: { attackerReadVictimSecret: true, victimStillSeesAfterAttackerReject: false }
+X10_idor: { turnLeakedSecretText: true, turnLeakedCitationTitle: true, victimActMutatedTo: { current_assistance_level: 'solution_revealed', status: 'started' }, noteLeakedSourceTitle: 'Victim Secret Manual' }
+X11_nextjs: { pageReturnedUserIdUnderSupabaseJwt: 'USR-PRIMARY-01', routeGetUnauthThrewUnhandled: 'AuthError(401): Authentication required: provide Authorization: Bearer <jwt> when AUTH_MODE=supabase_jwt.', routeGetJwtStatus: 200, jwtUserSavedAuthProvider: { id: 'JWT-USER-01', auth_provider: 'local_uat' }, routePostPdfStatus: 400, routePostPdfBody: '{"error":"Invalid JSON request body."}' }
+
+# Batch 3 — X12
+X12_tables_without_RLS: [ 'concepts', 'concept_dependencies', 'capability_dependencies', 'capability_concepts', 'goal_concepts', 'demonstration_criteria', 'source_sets', 'source_set_members', 'product_decision_log' ]
+X12_rpc_checks: { isSecurityDefiner: true, hasAuthUidCheck: false, hasSetSearchPath: false, hasRevokePublicOrAnon: false }
+```
+
+***"11 High, 18 Medium, 5 Low — start with X9."***
+
+---
+
+## Prior V1 Audit Pass (`v01`/`v02` — Closed: 27 Fixed, 6 Skipped)
+
+### V1 Summary (Historical)
 - **Overall state:** All 16 automated tests across 4 suites pass (`713.62ms`), all SQL queries use parameterized prepared statements (zero SQL injection), and zero secrets exist in source, but cross-goal provisioning, non-Git Source Set routing, and client-side DOM rendering contain fixable multi-goal and security bugs.
 - **Biggest risk:** Client-side DOM updates in `src/ui/workspace-renderer.ts:1047-1187` (`X1`) concatenate unescaped learner/tutor/note text into `.innerHTML` (enabling DOM/Stored XSS and stripping `<branch>` CLI placeholders), and `SyllabusRouter.createRelatedGoalWithKnowledgeReuse` (`src/engine/syllabus-router.ts:461-539`, `C1`) omits `learning_engagement_state` initialization, crashing `updateEngagementAndPace` with `TypeError`.
 - **Recommended first fix:** Start with `C1` (`src/engine/syllabus-router.ts:327-340, 461-539`) and `X1` (`src/ui/workspace-renderer.ts:1047-1187`), both of which are self-contained (`Low` change risk) and eliminate immediate runtime crash and XSS vectors.
@@ -324,3 +702,4 @@ r_id:    R22
 |---|---|---|---|---|
 | 01 | 2026-11-01 | antigravity | R17 | Created — complete 4-lens (`crash`, `perf`, `structure`, `security`) read-only code audit report verified by Pass 3 refutation check |
 | 02 | 2026-11-02 | antigravity | R22 | Executed `/fix_code all` with Strict Skip-on-Ambiguity: fixed and committed 27 of 33 findings (`9/9 High, 13/18 Medium, 5/6 Low`) with 26 new unit tests in `tests/audit-fixes.test.ts` (`42/42` total tests passing) and marked 6 unmeasured/architectural findings `Skipped` |
+| 03 | 2026-11-30 | antigravity | R44 | Executed Slice 2A (`17cb588`) 4-lens read-only code audit (`/audit_code All`) across all 17 `src/` files + Supabase migration with independent Pass 3 refutation verification (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`), adding 34 deduplicated findings (`11 High, 18 Medium, 5 Low` — `C13–C22`, `P9–P15`, `S10–S15`, `X8–X18`) |
