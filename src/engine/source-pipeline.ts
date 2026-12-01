@@ -577,7 +577,7 @@ export class SourceAcquisitionPipeline {
         }
       }
 
-      if (input.conflictNote) {
+      if (input.conflictNote && (existing?.approval_status ?? approvalStatus) === "pending_learner") {
         this.pendingConflictNotes.set(sourceId, input.conflictNote);
       }
 
@@ -729,6 +729,7 @@ export class SourceAcquisitionPipeline {
           )
           .run(params.sourceSetId, params.sourceId);
       }
+      this.pendingConflictNotes.delete(params.sourceId);
 
       return {
         sourceId: params.sourceId,

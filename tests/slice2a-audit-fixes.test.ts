@@ -1123,4 +1123,37 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("P15: pendingConflictNotes only retains pending_learner Tier 3 notes and evicts entries after review", () => {
+    const svc = new WorkspaceService(":memory:");
+    const pendingMap = (
+      svc.sourcePipeline as unknown as { pendingConflictNotes: Map<string, string> }
+    ).pendingConflictNotes;
+
+    // Auto-approved Tier 4 upload with conflictNote should not linger in pendingConflictNotes
+    svc.uploadWorkspaceSource({
+      title: "Tier 4 Conflict Doc",
+      publisher: "Learner",
+      trustTier: 4,
+      conflictNote: "Minor style nuance",
+      rawText: "# Style\nDetails here.",
+    });
+    assert.equal(pendingMap.size, 0, "Auto-approved uploads must not leak into pendingConflictNotes");
+
+    // Tier 3 pending_learner upload should retain note until reviewed, then evict
+    const t3 = svc.uploadWorkspaceSource({
+      title: "Tier 3 Pending Conflict Doc",
+      publisher: "Blog",
+      trustTier: 3,
+      conflictNote: "Disagrees with official spec",
+      rawText: "# Blog\nAlternative practice.",
+    });
+    assert.equal(pendingMap.size, 1);
+
+    svc.reviewWorkspaceSource({
+      sourceId: t3.ingestedSource.sourceId,
+      decision: "approved",
+    });
+    assert.equal(pendingMap.size, 0, "reviewCandidateSource must evict reviewed entry from pendingConflictNotes");
+  });
 });
