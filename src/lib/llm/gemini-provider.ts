@@ -284,6 +284,11 @@ export class GeminiLLMProvider implements LLMProvider {
       };
     } catch (err) {
       if (this.fallbackToDeterministic) {
+        console.warn(
+          `[GeminiLLMProvider.evaluateCriterionAttempt] Falling back to deterministic provider: ${
+            err instanceof Error ? err.message : String(err)
+          }`
+        );
         return this.deterministicFallback.evaluateCriterionAttempt(params);
       }
       throw err;
@@ -366,6 +371,11 @@ export class GeminiLLMProvider implements LLMProvider {
       };
     } catch (err) {
       if (this.fallbackToDeterministic) {
+        console.warn(
+          `[GeminiLLMProvider.generateSocraticTurn] Falling back to deterministic provider: ${
+            err instanceof Error ? err.message : String(err)
+          }`
+        );
         return this.deterministicFallback.generateSocraticTurn(input);
       }
       throw err;
@@ -658,6 +668,11 @@ export class GeminiLLMProvider implements LLMProvider {
       };
     } catch (err) {
       if (this.fallbackToDeterministic) {
+        console.warn(
+          `[GeminiLLMProvider.synthesizeGoalCurriculum] Falling back to deterministic provider: ${
+            err instanceof Error ? err.message : String(err)
+          }`
+        );
         return this.deterministicFallback.synthesizeGoalCurriculum(input);
       }
       throw err;
@@ -718,6 +733,11 @@ export class GeminiLLMProvider implements LLMProvider {
       return allVectors;
     } catch (err) {
       if (this.fallbackToDeterministic) {
+        console.warn(
+          `[GeminiLLMProvider.embedTexts] Falling back to deterministic embeddings: ${
+            err instanceof Error ? err.message : String(err)
+          }`
+        );
         return texts.map((t) => computeDeterministicEmbedding(t, 64));
       }
       throw err;

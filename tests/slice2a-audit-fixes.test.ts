@@ -1021,4 +1021,31 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.equal(res.headers.get("x-frame-options"), "DENY");
     assert.equal(res.headers.get("referrer-policy"), "no-referrer");
   });
+
+  it("S10: GeminiLLMProvider logs a structured warning when a live API call fails and falls back to deterministic mode", async () => {
+    const warnings: string[] = [];
+    const origWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(" "));
+    };
+    try {
+      const provider = new GeminiLLMProvider({
+        apiKey: "fake-key",
+        fallbackToDeterministic: true,
+        fetchFn: async () => new Response("Internal Error", { status: 503 }),
+      });
+      await provider.evaluateCriterionAttempt({
+        criterionId: "CRIT-BRANCH-ISOLATION",
+        requiredSubchecks: ["states_branch_isolates_from_main"],
+        learnerUtterance: "Branches isolate commits from main.",
+        userDomainBackground: "general",
+      });
+    } finally {
+      console.warn = origWarn;
+    }
+    assert.ok(
+      warnings.some((w) => w.includes("GeminiLLMProvider") && w.includes("503")),
+      `Expected structured fallback warning via console.warn, got ${JSON.stringify(warnings)}`
+    );
+  });
 });

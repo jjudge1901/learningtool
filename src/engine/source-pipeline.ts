@@ -1007,6 +1007,11 @@ export class SourceAcquisitionPipeline {
       };
     } catch (err) {
       if (fallbackToFixtures) {
+        console.warn(
+          `[SourceAcquisitionPipeline.discoverPrimarySourcesWithTavily] Falling back to fixtures: ${
+            err instanceof Error ? err.message : String(err)
+          }`
+        );
         return {
           discoveryProvider: "deterministic_fixtures",
           sources: this.discoverPrimarySourcesForDomain(params),
