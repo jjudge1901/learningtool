@@ -19,6 +19,7 @@ import {
 } from "../engine/socratic-tutor.ts";
 import {
   chunkDocumentByHeadings,
+  extractTextFromPdfBufferAsync,
   SourceAcquisitionPipeline,
 } from "../engine/source-pipeline.ts";
 import {
@@ -1296,6 +1297,48 @@ export class WorkspaceService {
     const nowIso = params.nowIso ?? new Date().toISOString();
     const sourceSetId = this.resolveSourceSetId(goalId);
 
+    if (params.synthesizeGoal) {
+      const rawText = await extractTextFromPdfBufferAsync(params.pdfBuffer);
+      const parsedChunks = chunkDocumentByHeadings(rawText, params.title);
+      const created = await this.goalOrchestrator.synthesizeAndCreateGoal({
+        userId: activeUserId,
+        goalId: this.allocateUniqueGoalId(this.nextId("GOAL-PDF"), activeUserId),
+        topic: params.title,
+        sourceExcerpts: parsedChunks.map((c) => ({
+          title: params.title,
+          sectionHeading: c.sectionHeading,
+          contentMarkdown: c.contentMarkdown,
+        })),
+        nowIso,
+      });
+
+      const ingestedSource = this.sourcePipeline.ingestDirectUpload({
+        userId: activeUserId,
+        goalId: created.goalId,
+        sourceSetId: created.sourceSetId,
+        sourceId: params.sourceId,
+        title: params.title,
+        publisher: params.publisher,
+        canonicalUrl: params.canonicalUrl,
+        trustTier: params.trustTier ?? 4,
+        conflictNote: params.conflictNote,
+        rawText,
+        nowIso,
+      });
+      if (!ingestedSource.deduplicatedExisting) {
+        await this.sourcePipeline.computeAndStoreEmbeddingsForSource(
+          ingestedSource.sourceId,
+          this.llm
+        );
+      }
+
+      return {
+        ingestedSource,
+        creationResult: created,
+        workspace: this.getWorkspaceState(created.goalId, activeUserId),
+      };
+    }
+
     const ingestedSource = await this.sourcePipeline.ingestPdfBinaryUpload(
       {
         userId: activeUserId,
@@ -1312,47 +1355,6 @@ export class WorkspaceService {
       },
       this.llm
     );
-
-    if (params.synthesizeGoal) {
-      const chunkRows = this.store.db
-        .prepare(
-          `SELECT section_heading AS sectionHeading, content_markdown AS contentMarkdown
-             FROM source_chunks
-            WHERE source_id = ?
-            ORDER BY id ASC`
-        )
-        .all(ingestedSource.sourceId) as Array<{
-        sectionHeading: string;
-        contentMarkdown: string;
-      }>;
-
-      const created = await this.goalOrchestrator.synthesizeAndCreateGoal({
-        userId: activeUserId,
-        goalId: this.nextId("GOAL-PDF"),
-        topic: params.title,
-        sourceExcerpts: chunkRows.map((c) => ({
-          title: params.title,
-          sectionHeading: c.sectionHeading,
-          contentMarkdown: c.contentMarkdown,
-        })),
-        nowIso,
-      });
-
-      // Attach the uploaded PDF source directly to the newly synthesized goal's Source Set
-      this.store.db
-        .prepare(
-          `INSERT OR REPLACE INTO source_set_members
-            (source_set_id, source_id, context_role, conflict_note)
-           VALUES (?, ?, 'learner_context', ?)`
-        )
-        .run(created.sourceSetId, ingestedSource.sourceId, params.conflictNote ?? "");
-
-      return {
-        ingestedSource,
-        creationResult: created,
-        workspace: this.getWorkspaceState(created.goalId, activeUserId),
-      };
-    }
 
     return {
       ingestedSource,

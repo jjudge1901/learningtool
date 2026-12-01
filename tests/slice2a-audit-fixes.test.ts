@@ -565,4 +565,49 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     assert.equal(json.ingestedSource.title, "Zero Copy PDF");
     assert.ok(json.ingestedSource.chunks.length >= 2);
   });
+
+  it("C18: uploadWorkspacePdfBinary does not attach unapproved Tier 3 PDFs to source_set_members or orphan PDFs in the prior goal when synthesizeGoal=true", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const pdfBuf = Buffer.from(
+      "%PDF-1.4\n1 0 obj\n<<>>\nstream\nBT (Section 1: Tier 3 Unapproved PDF) Tj (Draft blog notes needing learner review.) Tj ET\nendstream\nendobj\n%%EOF",
+      "latin1"
+    );
+
+    const res = await svc.uploadWorkspacePdfBinary({
+      title: "Unapproved Tier 3 Blog PDF",
+      publisher: "Random Blog",
+      trustTier: 3,
+      pdfBuffer: pdfBuf,
+      synthesizeGoal: true,
+    });
+
+    assert.equal(res.ingestedSource.approvalStatus, "pending_learner");
+    assert.ok(res.creationResult?.goalId);
+
+    // Must NOT be in source_set_members of either the newly created goal OR the old seeded Git goal
+    const memberRows = svc.store.db
+      .prepare(`SELECT source_set_id FROM source_set_members WHERE source_id = ?`)
+      .all(res.ingestedSource.sourceId) as Array<{ source_set_id: string }>;
+    assert.equal(memberRows.length, 0);
+
+    // Tier 4 PDF with synthesizeGoal=true should be attached ONLY to the new goal's Source Set (not old Git goal)
+    const pdfT4 = Buffer.from(
+      "%PDF-1.4\n1 0 obj\n<<>>\nstream\nBT (Section 1: Tier 4 Manual) Tj (Direct learner manual for new goal.) Tj ET\nendstream\nendobj\n%%EOF",
+      "latin1"
+    );
+    const resT4 = await svc.uploadWorkspacePdfBinary({
+      title: "Learner Tier 4 Manual",
+      publisher: "Learner",
+      trustTier: 4,
+      pdfBuffer: pdfT4,
+      synthesizeGoal: true,
+    });
+    const t4Members = svc.store.db
+      .prepare(`SELECT source_set_id FROM source_set_members WHERE source_id = ?`)
+      .all(resT4.ingestedSource.sourceId) as Array<{ source_set_id: string }>;
+    assert.deepEqual(
+      t4Members.map((r) => r.source_set_id),
+      [resT4.creationResult!.sourceSetId]
+    );
+  });
 });
