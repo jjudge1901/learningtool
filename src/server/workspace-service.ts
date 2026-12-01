@@ -824,6 +824,19 @@ export class WorkspaceService {
     };
   }
 
+  private findOpenUnaidedActivityId(userId: string, goalId: string): string | undefined {
+    const existingAct = this.store.db
+      .prepare(
+        `SELECT id FROM activity_events
+          WHERE user_id = ? AND goal_id = ?
+            AND status = 'started'
+            AND current_assistance_level = 'unaided'
+          ORDER BY rowid DESC LIMIT 1`
+      )
+      .get(userId, goalId) as { id: string } | undefined;
+    return existingAct?.id;
+  }
+
   public async submitWorkspaceTurn(params: {
     userId?: string;
     goalId?: string;
@@ -855,18 +868,9 @@ export class WorkspaceService {
 
     let activityEventId = params.activityEventId;
     if (!activityEventId) {
-      const existingAct = this.store.db
-        .prepare(
-          `SELECT id FROM activity_events
-            WHERE user_id = ? AND goal_id = ?
-              AND status = 'started'
-              AND current_assistance_level = 'unaided'
-            ORDER BY rowid DESC LIMIT 1`
-        )
-        .get(activeUserId, goalId) as { id: string } | undefined;
-
-      if (existingAct) {
-        activityEventId = existingAct.id;
+      const existingActId = this.findOpenUnaidedActivityId(activeUserId, goalId);
+      if (existingActId) {
+        activityEventId = existingActId;
       } else {
         activityEventId = this.nextId("ACT");
         this.tutor.startActivity({
@@ -926,17 +930,9 @@ export class WorkspaceService {
 
     let activityEventId = params.activityEventId;
     if (!activityEventId) {
-      const existingAct = this.store.db
-        .prepare(
-          `SELECT id FROM activity_events
-            WHERE user_id = ? AND goal_id = ?
-              AND status = 'started'
-              AND current_assistance_level = 'unaided'
-            ORDER BY rowid DESC LIMIT 1`
-        )
-        .get(activeUserId, goalId) as { id: string } | undefined;
-      if (existingAct) {
-        activityEventId = existingAct.id;
+      const existingActId = this.findOpenUnaidedActivityId(activeUserId, goalId);
+      if (existingActId) {
+        activityEventId = existingActId;
       } else {
         activityEventId = this.nextId("ACT-READ");
         this.tutor.startActivity({

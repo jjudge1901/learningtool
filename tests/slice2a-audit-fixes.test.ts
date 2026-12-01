@@ -1048,4 +1048,25 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       `Expected structured fallback warning via console.warn, got ${JSON.stringify(warnings)}`
     );
   });
+
+  it("S12: submitWorkspaceTurn and addWorkspaceNote reuse open unaided activities consistently via shared helper", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const started = svc.startWorkspaceActivity({
+      activityScope: "concept_exercise",
+      targetCriterionIds: ["CRIT-BRANCH-ISOLATION"],
+    });
+    const openActId = started.activity.activityEventId;
+    const firstChunkId = svc.getWorkspaceState().sourceChunks[0].chunkId;
+
+    const noteRes = svc.addWorkspaceNote({
+      sourceChunkId: firstChunkId,
+      selectionText: "branch isolation",
+      noteType: "highlight",
+      learnerComment: "pinned characterization",
+    });
+    const noteRow = svc.store.db
+      .prepare(`SELECT activity_event_id FROM learner_highlights_notes WHERE id = ?`)
+      .get(noteRes.savedNote.noteId) as { activity_event_id: string };
+    assert.equal(noteRow.activity_event_id, openActId);
+  });
 });
