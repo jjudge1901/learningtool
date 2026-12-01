@@ -421,15 +421,23 @@ export class SocraticTutorEngine {
         });
       }
 
-      // Determine if a blocking prerequisite gap requires pushing a `remediation_detour` onto the syllabus route (§6.1, 0.48 fix)
+      // Determine if a verified blocking prerequisite gap requires pushing a `remediation_detour` (§6.1, 0.48 fix, X17)
+      const validBlockingConceptId =
+        evaluation.blockingPrerequisiteConceptId &&
+        this.store.db
+          .prepare(`SELECT id FROM concepts WHERE id = ?`)
+          .get(evaluation.blockingPrerequisiteConceptId)
+          ? evaluation.blockingPrerequisiteConceptId
+          : null;
+
       const detour =
-        evaluation.blockingPrerequisiteConceptId && params.capabilityId
+        validBlockingConceptId && params.capabilityId
           ? {
               pausedCapabilityId: params.capabilityId,
               pausedActivityId: params.activityEventId,
-              blockingConceptId: evaluation.blockingPrerequisiteConceptId,
+              blockingConceptId: validBlockingConceptId,
               requiredLevel: "working_knowledge" as const,
-              returnReason: `Paused ${params.capabilityId} to remediate prerequisite ${evaluation.blockingPrerequisiteConceptId} before returning.`,
+              returnReason: `Paused ${params.capabilityId} to remediate prerequisite ${validBlockingConceptId} before returning.`,
             }
           : undefined;
 

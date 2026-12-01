@@ -967,4 +967,44 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       `User B's Source Set must not auto-link foreign sources (got ${JSON.stringify(linkedForeignSources)} vs ${secretSource.ingestedSource.sourceId})`
     );
   });
+
+  it("X17: Gemini prompt builders bound utterance/chunk sizes and SocraticTutorEngine ignores hallucinated blockingPrerequisiteConceptId", async () => {
+    const provider = new GeminiLLMProvider({ apiKey: "fake-key" });
+    const rubricPayload = provider.buildRubricEvaluationPayload({
+      criterionId: "CRIT-BRANCH-ISOLATION",
+      requiredSubchecks: ["check_1"],
+      learnerUtterance: "x".repeat(20_000),
+      userDomainBackground: "y".repeat(10_000),
+    });
+    const serialized = JSON.stringify(rubricPayload);
+    assert.ok(
+      serialized.length < 10_000,
+      `Expected bounded rubric payload (<10KB), got ${serialized.length} bytes`
+    );
+
+    // Hallucinated blockingPrerequisiteConceptId must not create a broken remediation detour
+    const hallucinatingProvider = {
+      async evaluateCriterionAttempt(input: { criterionId: string; requiredSubchecks: string[] }) {
+        return {
+          criterionId: input.criterionId,
+          subcheckResults: Object.fromEntries(input.requiredSubchecks.map((k) => [k, false])),
+          observationStatus: "partial" as const,
+          misconceptionTag: "gap",
+          blockingPrerequisiteConceptId: "CON-NONEXISTENT-HALLUCINATED",
+          rationale: "missing prereq",
+        };
+      },
+      async generateSocraticTurn() {
+        return { tutorMessage: "Let's review.", revealedFullSolution: false, citations: [] };
+      },
+    };
+    const svc = new WorkspaceService(":memory:", hallucinatingProvider);
+    const turn = await svc.submitWorkspaceTurn({
+      conceptId: "CON-PULL-REQUESTS",
+      capabilityId: "CAP-REMOTE-PR",
+      criterionId: "CRIT-CAP-REMOTE-PR",
+      learnerUtterance: "I push directly.",
+    });
+    assert.equal(turn.turnResult.syllabusRoute.activeRemediationDetour, null);
+  });
 });
