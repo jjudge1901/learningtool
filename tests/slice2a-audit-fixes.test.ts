@@ -718,4 +718,67 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     });
     assert.equal(turnRes.workspace.sourceChunks.length, 0);
   });
+
+  it("P11: seeded Git chunks include embeddings and submitLearnerTurn runs evaluateCriterionAttempt and embedTexts concurrently", async () => {
+    const events: string[] = [];
+    let releaseEval!: () => void;
+    const evalGate = new Promise<void>((resolve) => {
+      releaseEval = resolve;
+    });
+
+    const concurrentProvider = {
+      async evaluateCriterionAttempt(input: { criterionId: string; requiredSubchecks: string[] }) {
+        events.push("eval:start");
+        await evalGate;
+        events.push("eval:end");
+        const subcheckResults: Record<string, boolean> = {};
+        for (const k of input.requiredSubchecks) subcheckResults[k] = true;
+        return {
+          criterionId: input.criterionId,
+          subcheckResults,
+          observationStatus: "demonstrated" as const,
+          misconceptionTag: "",
+          blockingPrerequisiteConceptId: null,
+          rationale: "ok",
+        };
+      },
+      async embedTexts(texts: string[]) {
+        events.push("embed:start");
+        releaseEval();
+        return texts.map(() => new Array(64).fill(0.1));
+      },
+      async generateSocraticTurn() {
+        events.push("socratic:start");
+        return {
+          tutorMessage: "Good explanation.",
+          revealedFullSolution: false,
+          citations: [],
+        };
+      },
+    };
+
+    const svc = new WorkspaceService(":memory:", concurrentProvider);
+    const nullEmbCount = (
+      svc.store.db
+        .prepare(`SELECT COUNT(*) AS cnt FROM source_chunks WHERE embedding_json IS NULL`)
+        .get() as { cnt: number }
+    ).cnt;
+    assert.equal(nullEmbCount, 0, "Seeded source_chunks must not have NULL embedding_json");
+
+    // Trigger turn on seeded goal (10 chunks > 6 so embedTexts runs); timeout would hang if sequential!
+    const turnPromise = svc.submitWorkspaceTurn({
+      conceptId: "CON-BRANCH-ISOLATION",
+      criterionId: "CRIT-BRANCH-ISOLATION",
+      learnerUtterance: "Branches isolate feature commits from main.",
+    });
+    const timer = setTimeout(() => releaseEval(), 250);
+    await turnPromise;
+    clearTimeout(timer);
+
+    assert.ok(
+      events.indexOf("embed:start") !== -1 &&
+        events.indexOf("embed:start") < events.indexOf("eval:end"),
+      `Expected embedTexts to start concurrently before evaluateCriterionAttempt ended; order was ${JSON.stringify(events)}`
+    );
+  });
 });

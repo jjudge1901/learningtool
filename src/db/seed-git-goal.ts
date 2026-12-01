@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LearningStore, detectCycles, type DependencyEdge } from "./store.ts";
+import { computeDeterministicEmbedding } from "../lib/llm/provider.ts";
 
 export interface SeededGitEnvironment {
   userId: string;
@@ -182,8 +183,8 @@ export function seedGitLearningEnvironment(
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const insertChunk = store.db.prepare(
-      `INSERT INTO source_chunks (id, source_id, section_heading, anchor_slug, content_markdown)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO source_chunks (id, source_id, section_heading, anchor_slug, content_markdown, embedding_json)
+       VALUES (?, ?, ?, ?, ?, ?)`
     );
 
     const corpus = fixtureData.source_corpus as Array<{
@@ -221,12 +222,16 @@ export function seedGitLearningEnvironment(
           src.source_id === "SRC-T1-GH-PR" && idx === 0
             ? "Draft pull requests"
             : `${src.title} — Section ${idx + 1}`;
+        const embJson = JSON.stringify(
+          computeDeterministicEmbedding(`${src.title} ${heading} ${fact}`, 64)
+        );
         insertChunk.run(
           `CHK-${src.source_id}-${idx + 1}`,
           src.source_id,
           heading,
           anchorSlug,
-          fact
+          fact,
+          embJson
         );
       });
     }

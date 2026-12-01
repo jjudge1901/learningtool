@@ -270,15 +270,7 @@ export class SocraticTutorEngine {
         ? normalizeVoiceTranscript(params.learnerUtterance)
         : params.learnerUtterance;
 
-    // Evaluate binary sub-checks (§15B modality-independent grading equivalence)
-    const evaluation = await this.llm.evaluateCriterionAttempt({
-      criterionId: params.criterionId,
-      requiredSubchecks,
-      learnerUtterance: normalizedUtterance,
-      userDomainBackground: userRow.domain_background_notes,
-    });
-
-    // Load scoped Source Set chunks and conflict notes (§20B, §21, §26.1)
+    // Load scoped Source Set chunks BEFORE async calls so criterion evaluation & query embedding run concurrently (`P11`)
     const rawSourceChunks = this.store.db
       .prepare(
         `SELECT sc.id AS chunkId,
@@ -309,20 +301,22 @@ export class SocraticTutorEngine {
       embeddingJson: string | null;
     }>;
 
-    // Hybrid semantic + lexical ranking when Source Set exceeds 6 chunks (`Slice 2A`)
-    let queryVector: number[] | undefined;
-    if (rawSourceChunks.length > 6 && this.llm.embedTexts) {
-      const vecs = await this.llm.embedTexts([
-        `${params.conceptId} ${requiredSubchecks.join(" ")} ${normalizedUtterance}`,
-      ]);
-      queryVector = vecs[0];
-    }
-    const sourceChunks = rankSourceChunksHybrid(
-      rawSourceChunks,
-      `${params.conceptId} ${requiredSubchecks.join(" ")} ${normalizedUtterance}`,
-      queryVector,
-      6
-    );
+    const retrievalQuery = `${params.conceptId} ${requiredSubchecks.join(" ")} ${normalizedUtterance}`;
+
+    // Run rubric evaluation and semantic query embedding concurrently (§15B, P11)
+    const [evaluation, queryVectors] = await Promise.all([
+      this.llm.evaluateCriterionAttempt({
+        criterionId: params.criterionId,
+        requiredSubchecks,
+        learnerUtterance: normalizedUtterance,
+        userDomainBackground: userRow.domain_background_notes,
+      }),
+      rawSourceChunks.length > 6 && this.llm.embedTexts
+        ? this.llm.embedTexts([retrievalQuery])
+        : Promise.resolve(undefined),
+    ]);
+    const queryVector = queryVectors?.[0];
+    const sourceChunks = rankSourceChunksHybrid(rawSourceChunks, retrievalQuery, queryVector, 6);
 
     const conflictRows = this.store.db
       .prepare(
