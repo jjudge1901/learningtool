@@ -316,4 +316,15 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     const u99Vm = svc.getWorkspaceState(undefined, "USR-UAT-99");
     assert.equal(u99Vm.user.id, "USR-UAT-99");
   });
+
+  it("C15: ensureUserRecord handles case-variant userIds without crashing on users.email UNIQUE constraint", () => {
+    const svc = new WorkspaceService(":memory:");
+    svc.ensureUserWorkspace("USR-UAT-02", "local_uat");
+    assert.doesNotThrow(() => svc.ensureUserWorkspace("usr-uat-02", "local_uat"));
+    const rows = svc.store.db
+      .prepare(`SELECT id, email FROM users WHERE id IN ('USR-UAT-02', 'usr-uat-02') ORDER BY id ASC`)
+      .all() as Array<{ id: string; email: string }>;
+    assert.equal(rows.length, 2);
+    assert.notEqual(rows[0].email, rows[1].email);
+  });
 });

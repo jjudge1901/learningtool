@@ -216,12 +216,24 @@ export function ensureUserRecord(
     }
   }
 
+  const baseEmail = `${userId.toLowerCase()}@uat.learningtool.local`;
+  const emailTaken = store.db
+    .prepare(`SELECT id FROM users WHERE email = ?`)
+    .get(baseEmail) as { id: string } | undefined;
+  const uniqueEmail = emailTaken
+    ? `${userId.toLowerCase()}.${crypto
+        .createHash("sha256")
+        .update(userId, "utf8")
+        .digest("hex")
+        .slice(0, 8)}@uat.learningtool.local`
+    : baseEmail;
+
   store.db
     .prepare(
       `INSERT INTO users (id, email, passkey_credential_id, domain_background_notes, auth_provider, created_at)
        VALUES (?, ?, NULL, '', ?, ?)`
     )
-    .run(userId, `${userId.toLowerCase()}@uat.learningtool.local`, authProvider, nowIso);
+    .run(userId, uniqueEmail, authProvider, nowIso);
 
   return { created: true };
 }
