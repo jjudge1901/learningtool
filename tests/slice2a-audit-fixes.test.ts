@@ -1069,4 +1069,18 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       .get(noteRes.savedNote.noteId) as { activity_event_id: string };
     assert.equal(noteRow.activity_event_id, openActId);
   });
+
+  it("S13: GeminiLLMProvider uses a single shared generateContent helper and GoalOrchestrator instantiates DeterministicRubricProvider once", () => {
+    const geminiCode = fs.readFileSync(path.resolve("src/lib/llm/gemini-provider.ts"), "utf8");
+    const orchCode = fs.readFileSync(path.resolve("src/engine/goal-orchestrator.ts"), "utf8");
+    assert.equal(
+      (geminiCode.match(/:generateContent/g) ?? []).length,
+      1,
+      "Expected single shared :generateContent helper in GeminiLLMProvider"
+    );
+    assert.equal(
+      orchCode.includes("new DeterministicRubricProvider().synthesizeGoalCurriculum.bind(\n"),
+      false
+    );
+  });
 });

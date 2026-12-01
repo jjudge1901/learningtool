@@ -378,11 +378,12 @@ export class GoalOrchestrator {
       )
       .all(input.userId) as Array<{ id: string; slug: string; title: string; domain: string }>;
 
+    const fallbackProvider = this.llm.synthesizeGoalCurriculum
+      ? null
+      : new DeterministicRubricProvider();
     const synthesizer = this.llm.synthesizeGoalCurriculum
       ? this.llm.synthesizeGoalCurriculum.bind(this.llm)
-      : new DeterministicRubricProvider().synthesizeGoalCurriculum.bind(
-          new DeterministicRubricProvider()
-        );
+      : fallbackProvider!.synthesizeGoalCurriculum.bind(fallbackProvider);
 
     const synthesized = await synthesizer({
       topic,

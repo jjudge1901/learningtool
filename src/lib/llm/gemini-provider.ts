@@ -209,6 +209,41 @@ export class GeminiLLMProvider implements LLMProvider {
     };
   }
 
+  private async callGeminiGenerateContentJson<T>(
+    model: string,
+    payload: Record<string, unknown>,
+    emptyMessage: string,
+    timeoutMs = 15000
+  ): Promise<T> {
+    const endpoint = `${this.baseUrl}/${model}:generateContent`;
+    const response = await this.fetchFn(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": this.apiKey,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Gemini API HTTP ${response.status}`);
+    }
+
+    const data = (await response.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      throw new Error(emptyMessage);
+    }
+
+    return JSON.parse(rawText) as T;
+  }
+
   public async evaluateCriterionAttempt(params: {
     criterionId: string;
     requiredSubchecks: string[];
@@ -220,41 +255,15 @@ export class GeminiLLMProvider implements LLMProvider {
     }
 
     const payload = this.buildRubricEvaluationPayload(params);
-    const endpoint = `${this.baseUrl}/${this.proModel}:generateContent`;
 
     try {
-      const response = await this.fetchFn(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": this.apiKey,
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Gemini API HTTP ${response.status}`);
-      }
-
-      const data = (await response.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-      };
-
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) {
-        throw new Error("Empty Gemini rubric evaluation candidate text.");
-      }
-
-      const parsed = JSON.parse(rawText) as {
+      const parsed = await this.callGeminiGenerateContentJson<{
         subcheckResults: Record<string, boolean>;
         observationStatus: "demonstrated" | "partial" | "contradicted" | "untested";
         misconceptionTag?: string;
         blockingPrerequisiteConceptId?: string | null;
         rationale?: string;
-      };
+      }>(this.proModel, payload, "Empty Gemini rubric evaluation candidate text.", 15000);
 
       const normalizedSubchecks: Record<string, boolean> = {};
       for (const sc of params.requiredSubchecks) {
@@ -302,39 +311,13 @@ export class GeminiLLMProvider implements LLMProvider {
 
     const startMs = performance.now();
     const payload = this.buildSocraticTurnPayload(input);
-    const endpoint = `${this.baseUrl}/${this.flashModel}:generateContent`;
 
     try {
-      const response = await this.fetchFn(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": this.apiKey,
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Gemini API HTTP ${response.status}`);
-      }
-
-      const data = (await response.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-      };
-
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) {
-        throw new Error("Empty Gemini Socratic turn candidate text.");
-      }
-
-      const parsed = JSON.parse(rawText) as {
+      const parsed = await this.callGeminiGenerateContentJson<{
         tutorMessage: string;
         revealedFullSolution: boolean;
         selectedChunkIds?: string[];
-      };
+      }>(this.flashModel, payload, "Empty Gemini Socratic turn candidate text.", 15000);
 
       // Guardrail 0.37-0.38: strip any accidental google.com/search links from prose
       const sanitizedMessage = parsed.tutorMessage.replace(
@@ -548,35 +531,16 @@ export class GeminiLLMProvider implements LLMProvider {
     }
 
     const payload = this.buildGoalSynthesisPayload(input);
-    const endpoint = `${this.baseUrl}/${this.proModel}:generateContent`;
 
     try {
-      const response = await this.fetchFn(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": this.apiKey,
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(25000),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Gemini Synthesis API HTTP ${response.status}`);
-      }
-
-      const data = (await response.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-      };
-
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) {
-        throw new Error("Empty Gemini goal curriculum synthesis candidate text.");
-      }
-
-      const parsed = JSON.parse(rawText) as Omit<SynthesizedGoalCurriculum, "synthesisSource">;
+      const parsed = await this.callGeminiGenerateContentJson<
+        Omit<SynthesizedGoalCurriculum, "synthesisSource">
+      >(
+        this.proModel,
+        payload,
+        "Empty Gemini goal curriculum synthesis candidate text.",
+        25000
+      );
       if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.concepts) || parsed.concepts.length === 0) {
         throw new Error("Gemini synthesis returned zero concepts.");
       }
