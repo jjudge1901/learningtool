@@ -1083,4 +1083,28 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       false
     );
   });
+
+  it("C22: workspace renderer initializes composer hidden concept/criterion IDs from active custom goal instead of hardcoding Git IDs", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const created = await svc.createGoalWithSynthesis({
+      goalId: "GOAL-CUSTOM-C22",
+      topic: "PostgreSQL MVCC Internals",
+    });
+    const htmlRes = await handleWorkspaceHttpRequest(
+      new Request(`http://127.0.0.1/workspace/${created.creationResult.goalId}`),
+      svc,
+      { authMode: "local_uat" }
+    );
+    const html = await htmlRes.text();
+    const firstConcept = created.workspace.concepts[0];
+    assert.ok(
+      html.includes(`id="input-concept-id" value="${firstConcept.id}"`),
+      `Expected #input-concept-id to initialize to custom goal concept ${firstConcept.id}`
+    );
+    assert.ok(
+      html.includes(`id="input-criterion-id" value="${firstConcept.criterion.id}"`),
+      `Expected #input-criterion-id to initialize to custom goal criterion ${firstConcept.criterion.id}`
+    );
+    assert.ok(html.includes('window.addEventListener("unhandledrejection"'));
+  });
 });

@@ -30,6 +30,11 @@ const TIER_LABELS: Record<number, string> = {
 
 export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
   const initialJson = JSON.stringify({ ...vm, sourceChunks: [] }).replace(/</g, "\\u003c");
+  const defaultFocusConcept =
+    vm.concepts.find((c) => c.id === "CON-BRANCH-ISOLATION") ?? vm.concepts[0];
+  const defaultFocusConceptId = defaultFocusConcept?.id ?? "CON-BRANCH-ISOLATION";
+  const defaultFocusCriterionId =
+    defaultFocusConcept?.criterion.id ?? "CRIT-BRANCH-ISOLATION";
 
   const goalOptionsHtml = vm.goals
     .map(
@@ -1164,7 +1169,7 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
       <!-- ACTIVE TARGET CRITERION HEADER -->
       <div id="active-criterion-card" class="active-focus-card" data-testid="active-criterion-card">
         <div class="node-header" style="margin-bottom:0.25rem;">
-          <span>Current Focus: <code id="target-concept-display">CON-BRANCH-ISOLATION</code> · <code id="target-criterion-display">CRIT-BRANCH-ISOLATION</code></span>
+          <span>Current Focus: <code id="target-concept-display">${escapeHtml(defaultFocusConceptId)}</code> · <code id="target-criterion-display">${escapeHtml(defaultFocusCriterionId)}</code></span>
           <span id="target-capability-display" class="status-pill">Concept Exercise</span>
         </div>
         <div id="integration-stage1-prompt" class="node-desc" style="margin:0;">
@@ -1247,9 +1252,9 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           </div>
         </details>
 
-        <input type="hidden" id="input-concept-id" value="CON-BRANCH-ISOLATION" />
+        <input type="hidden" id="input-concept-id" value="${escapeHtml(defaultFocusConceptId)}" />
         <input type="hidden" id="input-capability-id" value="" />
-        <input type="hidden" id="input-criterion-id" value="CRIT-BRANCH-ISOLATION" />
+        <input type="hidden" id="input-criterion-id" value="${escapeHtml(defaultFocusCriterionId)}" />
         <input type="hidden" id="input-activity-id" value="" />
 
         <textarea id="input-learner-utterance" data-testid="input-learner-utterance"
@@ -1447,6 +1452,18 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           .replace(/'/g, "&#39;");
       }
 
+      function showClientError(msg) {
+        const promptEl = document.getElementById("integration-stage1-prompt");
+        if (promptEl) {
+          promptEl.innerHTML = "<strong style=\\"color:var(--danger);\\">Request Error:</strong> " + esc(msg);
+        }
+      }
+
+      window.addEventListener("unhandledrejection", (ev) => {
+        const reason = ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason || "Request failed");
+        showClientError(reason);
+      });
+
       async function postJson(url, payload) {
         const res = await fetch(url, {
           method: "POST",
@@ -1454,7 +1471,13 @@ export function renderWorkspaceHtml(vm: WorkspaceViewModel): string {
           body: JSON.stringify(payload),
         });
         if (!res.ok) {
-          throw new Error("HTTP " + res.status);
+          let errMsg = "HTTP " + res.status;
+          try {
+            const errBody = await res.json();
+            if (errBody && errBody.error) errMsg = errBody.error;
+          } catch {}
+          showClientError(errMsg);
+          throw new Error(errMsg);
         }
         return res.json();
       }
