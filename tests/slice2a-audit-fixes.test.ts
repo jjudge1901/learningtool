@@ -1167,4 +1167,18 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
     const html = await res.text();
     assert.ok(html.includes('value="USR-PRIMARY-01"'));
   });
+
+  it("S15: dead PDF regex declarations (tjArrayRegex/tjSingleRegex) are removed while Tj/TJ extraction remains intact", () => {
+    const code = fs.readFileSync(path.resolve("src/engine/source-pipeline.ts"), "utf8");
+    assert.equal(code.includes("tjArrayRegex"), false);
+    assert.equal(code.includes("tjSingleRegex"), false);
+
+    const sample = Buffer.from(
+      "%PDF-1.4\nstream\nBT [(Hello ) -10 (World)] TJ (Second Line) Tj ET\nendstream\n%%EOF",
+      "latin1"
+    );
+    const extracted = extractTextFromPdfBuffer(sample);
+    assert.ok(extracted.includes("Hello World"));
+    assert.ok(extracted.includes("Second Line"));
+  });
 });

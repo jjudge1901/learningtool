@@ -141,9 +141,6 @@ function unescapePdfLiteral(raw: string): string {
 function extractTextFromPdfContentStream(streamText: string): string[] {
   const lines: string[] = [];
   // Extract Tj single-string and TJ array-of-strings text operators inside BT..ET or standalone
-  const tjArrayRegex = /\[((?:[^\]\\]|\\.)*)\]\s*TJ/g;
-  const tjSingleRegex = /\(((?:[^)\\]|\\.)*)\)\s*Tj/g;
-
   const combinedRegex = /\[((?:[^\]\\]|\\.)*)\]\s*TJ|\(((?:[^)\\]|\\.)*)\)\s*Tj/g;
   let match: RegExpExecArray | null;
   while ((match = combinedRegex.exec(streamText)) !== null) {
@@ -165,8 +162,6 @@ function extractTextFromPdfContentStream(streamText: string): string[] {
       }
     }
   }
-  void tjArrayRegex;
-  void tjSingleRegex;
   return lines;
 }
 
