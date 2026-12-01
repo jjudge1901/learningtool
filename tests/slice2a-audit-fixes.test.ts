@@ -850,4 +850,17 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       assert.match(detail, /USING.*INDEX/i, `Expected index lookup for [${q}], got: ${detail}`);
     }
   });
+
+  it("X13: verifyHs256Jwt rejects signed JWT tokens missing a numeric exp claim", async () => {
+    const svc = new WorkspaceService(":memory:");
+    const noExpToken = signHs256Jwt({ sub: "JWT-NO-EXP" }, "test-x13-secret");
+    const res = await handleWorkspaceHttpRequest(
+      new Request("http://127.0.0.1/api/workspace/state", {
+        headers: { Authorization: `Bearer ${noExpToken}` },
+      }),
+      svc,
+      { authMode: "supabase_jwt", jwtSecret: "test-x13-secret" }
+    );
+    assert.equal(res.status, 401);
+  });
 });

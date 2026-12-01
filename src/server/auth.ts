@@ -132,7 +132,10 @@ export function verifyHs256Jwt(token: string, secret: string): Record<string, un
     throw new AuthError(401, "Invalid Bearer JWT signature.");
   }
 
-  if (typeof payload.exp === "number" && Date.now() / 1000 > payload.exp) {
+  if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) {
+    throw new AuthError(401, "Bearer JWT token is missing a valid numeric 'exp' claim.");
+  }
+  if (Date.now() / 1000 > payload.exp) {
     throw new AuthError(401, "Bearer JWT token has expired.");
   }
 
