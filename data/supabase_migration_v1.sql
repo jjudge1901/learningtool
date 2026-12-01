@@ -373,7 +373,13 @@ ALTER TABLE sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE source_chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE learner_highlights_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE learning_goals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE goal_concepts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE capabilities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE capability_dependencies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE capability_concepts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE demonstration_criteria ENABLE ROW LEVEL SECURITY;
+ALTER TABLE source_sets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE source_set_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE activity_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE evidence_observations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE learner_competency_state ENABLE ROW LEVEL SECURITY;
@@ -467,6 +473,69 @@ CREATE POLICY route_revisions_goal_owner_policy ON route_revisions
     )
   );
 
+DROP POLICY IF EXISTS goal_concepts_owner_policy ON goal_concepts;
+CREATE POLICY goal_concepts_owner_policy ON goal_concepts
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM learning_goals g
+       WHERE g.id = goal_concepts.goal_id
+         AND g.user_id = auth.uid()::text
+    )
+  );
+
+DROP POLICY IF EXISTS capability_dependencies_owner_policy ON capability_dependencies;
+CREATE POLICY capability_dependencies_owner_policy ON capability_dependencies
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM capabilities c
+      JOIN learning_goals g ON g.id = c.goal_id
+       WHERE c.id = capability_dependencies.capability_id
+         AND g.user_id = auth.uid()::text
+    )
+  );
+
+DROP POLICY IF EXISTS capability_concepts_owner_policy ON capability_concepts;
+CREATE POLICY capability_concepts_owner_policy ON capability_concepts
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM capabilities c
+      JOIN learning_goals g ON g.id = c.goal_id
+       WHERE c.id = capability_concepts.capability_id
+         AND g.user_id = auth.uid()::text
+    )
+  );
+
+DROP POLICY IF EXISTS demonstration_criteria_owner_policy ON demonstration_criteria;
+CREATE POLICY demonstration_criteria_owner_policy ON demonstration_criteria
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM learning_goals g
+       WHERE g.id = demonstration_criteria.goal_id
+         AND g.user_id = auth.uid()::text
+    )
+  );
+
+DROP POLICY IF EXISTS source_sets_owner_policy ON source_sets;
+CREATE POLICY source_sets_owner_policy ON source_sets
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM learning_goals g
+       WHERE g.id = source_sets.goal_id
+         AND g.user_id = auth.uid()::text
+    )
+  );
+
+DROP POLICY IF EXISTS source_set_members_owner_policy ON source_set_members;
+CREATE POLICY source_set_members_owner_policy ON source_set_members
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM source_sets ss
+      JOIN learning_goals g ON g.id = ss.goal_id
+       WHERE ss.id = source_set_members.source_set_id
+         AND g.user_id = auth.uid()::text
+    )
+  );
+
 -- =============================================================================
 -- 14. Atomic Turn & Route Transaction Stored Procedure (Pass 5 De-Risk)
 -- Guarantees that Evidence History, Competency State, and Living Syllabus Route
@@ -502,6 +571,16 @@ CREATE OR REPLACE FUNCTION record_turn_and_recompute_route(
 DECLARE
   v_next_route_version INTEGER;
 BEGIN
+  -- 0. Caller tenant authorization check (prevents SECURITY DEFINER RLS bypass)
+  IF auth.uid() IS NULL OR auth.uid()::text <> p_user_id THEN
+    RAISE EXCEPTION 'Forbidden: caller does not match p_user_id';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM learning_goals WHERE id = p_goal_id AND user_id = p_user_id
+  ) THEN
+    RAISE EXCEPTION 'Forbidden: goal % does not belong to user %', p_goal_id, p_user_id;
+  END IF;
+
   -- 1. Insert Evidence Observation (Record 2)
   INSERT INTO evidence_observations (
     id, user_id, activity_event_id, concept_id, capability_id, criterion_id,
@@ -556,6 +635,9 @@ BEGIN
 
   RETURN v_next_route_version;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+REVOKE ALL ON FUNCTION record_turn_and_recompute_route(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION record_turn_and_recompute_route(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
 COMMIT;

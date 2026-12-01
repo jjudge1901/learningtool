@@ -4,8 +4,11 @@
  */
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import zlib from "node:zlib";
+import { buildSupabaseMigrationSql } from "../scripts/export_supabase_migration.ts";
 import {
   GET as nextApiGet,
   POST as nextApiPost,
@@ -216,6 +219,31 @@ describe("Slice 2A Audit Fixes Verification Suite (/fix_code all)", () => {
       else process.env.AUTH_MODE = prevMode;
       if (prevSecret === undefined) delete process.env.SUPABASE_JWT_SECRET;
       else process.env.SUPABASE_JWT_SECRET = prevSecret;
+    }
+  });
+
+  it("X12: Supabase migration secures record_turn_and_recompute_route against RLS bypass and enables RLS on all tenant-linked tables", () => {
+    const schemaSql = fs.readFileSync(path.resolve("src/db/schema.sql"), "utf8");
+    const sql = buildSupabaseMigrationSql(schemaSql);
+
+    assert.match(sql, /auth\.uid\(\)::text\s*<>\s*p_user_id/i);
+    assert.match(sql, /SET\s+search_path\s*=\s*public,\s*pg_temp/i);
+    assert.match(sql, /REVOKE\s+ALL\s+ON\s+FUNCTION\s+record_turn_and_recompute_route/i);
+    assert.match(sql, /GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+record_turn_and_recompute_route/i);
+
+    for (const table of [
+      "source_sets",
+      "source_set_members",
+      "goal_concepts",
+      "demonstration_criteria",
+      "capability_dependencies",
+      "capability_concepts",
+    ]) {
+      assert.match(
+        sql,
+        new RegExp(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;`, "i"),
+        `Missing RLS on ${table}`
+      );
     }
   });
 });
