@@ -1,0 +1,28 @@
+---
+project: learningtool
+topic:   roadmap
+type:    tasks
+status:  active
+version: "01"
+created: 2026-12-06
+updated: 2026-12-06
+tool:    antigravity
+r_id:    R47
+spec:    docs/learningtool_design_plan.md
+asana:   unlinked
+---
+
+# learningtool — Living Ticket Board
+
+## Original Spec Tickets (T#)
+- [x] **T1** (`cb0dc20`) — Complete `Slices 1A–1C`, `Slice 2A`, and `R22`/`R44`/`R45` 4-lens code audits and fixes (`81/81` automated tests passing across 7 suites).
+- [ ] **T2** — Finish Stage 1 (`Core Engine Hardening`): run one live NotebookLM-style topic/PDF smoke test on hardened `Slice 2A` (`cb0dc20`) and run `/handoff`. *Done when:* live topic/PDF synthesis and Socratic turn succeed end-to-end and `/handoff` commits cleanly.
+- [ ] **T3** — Stage 2 (`Pedagogy & UI Spec`): run `/grill-me` (to lock the NotebookLM source-first learner flow and Jane Street pedagogy rules) followed by `/eng_review` (Mid-Project Mode) to produce `docs/learningtool_ui-redesign_plan.md`. *Done when:* `docs/learningtool_ui-redesign_plan.md` passes independent `steel_and_straw_men` review and receives owner approval.
+- [ ] **T4** — Stage 3A (`UI Build & Branch Cleanup`): implement the single approved UI design from `docs/learningtool_ui-redesign_plan.md` and clean up `ui-option-a` and `ui-option-b` comparison branches. *Done when:* `npm test` passes and UI comparison branches are retired after owner approval.
+- [ ] **T5** — Stage 3B (`Slice 2B` Cloud Packaging & Sync): package stateful Node 24 Docker container (`Dockerfile`, `fly.toml` / `render.yaml`) with SQLite `WAL` persistent volume configuration and optional async `SupabaseSyncBridge` (`tests/slice2b-cloud-deployment.test.ts`). *Done when:* `npm test` including `tests/slice2b-cloud-deployment.test.ts` passes (`0` failures).
+
+## Approved Mid-Build Additions (A#)
+- *(None yet — log approved mid-build scope additions here as `- [ ] **A1 [ADDED · YYYY-MM-DD]** ...` without derailing the active commit.)*
+
+## Parked Ideas
+- [2026-11-01] | Feature | Wire `data/phase0_git_fixtures.json` into V1 Tutor Engine and Evidence Model automated behavioral regression test runner once V1 test harness is implemented.

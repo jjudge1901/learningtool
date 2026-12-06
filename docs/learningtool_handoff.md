@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "15"
+version: "16"
 created: 2026-11-01
-updated: 2026-11-30
+updated: 2026-12-06
 tool:    antigravity
-r_id:    R43
+r_id:    R47
 ---
 
 # learningtool — Handoff
 
-## Current State — R43 · 2026-11-30 22:36 · antigravity
-Goal:       Lock in the methodical 3-stage Skill Track (Stage 1: Core Engine Hardening -> Stage 2: Pedagogy & UI Spec -> Stage 3: Build & Ship) in `docs/learningtool_handoff.md` and push `Slice 2A` (`17cb588`) + handoff to `origin/main`.
-State:      Logged the 3-stage Skill Track in `## Locked Decisions`, validated `docs/learningtool_handoff.md`, committed, and pushed `main` (including `Slice 2A` `17cb588`, `48/48` tests passing) to `origin/main`.
-Files:      `docs/learningtool_handoff.md`
-Next step:  Stage 1 (`Core Engine Hardening`) — Run `/audit_code all` on the new `Slice 2A` code, followed by `/fix_code all`, one quick live NotebookLM-style topic/PDF test, and `/handoff`.
+## Current State — R47 · 2026-12-06 03:15 · antigravity
+Goal:       Retrofit `learningtool` to Contract v8.4.1 (`/create_project`), migrating `backlog.md` (`1/1` item verbatim) and active roadmap tickets (`T1–T5`) into `docs/learningtool_tasks.md` and moving legacy v8.3 files into `docs/archive/`.
+State:      Added `scripts/.gitkeep` and `docs/learningtool_tasks.md` (`1/1` `backlog.md` item migrated verbatim into `Parked Ideas` + `T1` `[x]` at `cb0dc20` + `T2–T5` `[ ]`), moved `backlog.md`, `docs/learningtool_artifacts_index.md`, and `scripts/learningtool_scripts_index.md` into `docs/archive/` via `git mv`, verified `validate_phase0.py` and `npm test` (`81/81` passing), and committed locally (`git push` deferred until Windows `schannel` TLS trust is restored).
+Files:      `docs/learningtool_handoff.md`, `docs/learningtool_tasks.md`, `scripts/.gitkeep`, `docs/archive/backlog.md`, `docs/archive/learningtool_artifacts_index.md`, `docs/archive/learningtool_scripts_index.md`
+Next step:  Execute `T2` in `docs/learningtool_tasks.md` — finish Stage 1 (`Core Engine Hardening`; `R44` `/audit_code all` and `R45` `/fix_code all` are complete at `cb0dc20` with `81/81` tests passing) by running one live NotebookLM-style topic/PDF smoke test and `/handoff` (plus `git pull --rebase` and `git push origin main` once Windows `schannel` TLS trust is restored).
 Blocked by: None.
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`); do not jump ahead to Stage 2 or Stage 3 UI work before Stage 1 Core Engine Hardening finishes (`R41`, `R43`).
 
@@ -40,6 +40,7 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-11-13] | R37 | Build and verify both UI layout candidates in parallel on dedicated git branches (`ui-option-a` at `df2e75c` and `ui-option-b` at `6289f6a`) using isolated `share` git worktree subagents (`05e0a584-69ca-4728-abf4-374ef66c8c9a` and `38cb967b-29d4-40b2-88a3-1f6fb2fa824f`) and serve them side-by-side on ports `3000` and `3001` | Allows direct interactive A/B comparison in two browser tabs before merging the preferred design into `main`.
 - [2026-11-30] | R42 | Pause UI/UX redesigns and complete `Slice 2A` core engine functionality first (`NotebookLM`-style arbitrary-topic & source-grounded goal synthesis via `gemini-2.5-pro` + `sanitizeDependencyEdges` + deterministic fallback, raw binary `application/pdf` `/FlateDecode` streaming upload up to `100 MB`, live Tavily web discovery + hybrid semantic/lexical retrieval via `text-embedding-004`, gated multi-user isolation under `AUTH_MODE=local_uat|supabase_jwt`, SQLite `WAL` mode, and `§34` telemetry; `48/48` tests passing) | Owner directed that core functionality and principles must be solid before UI/UX polish and that custom any-topic synthesis should function similarly to NotebookLM.
 - [2026-11-30] | R43 | Lock in a methodical 3-stage Skill Track — **Stage 1 (Core Engine Hardening):** push `Slice 2A` (`17cb588`) to `origin/main`, run `/audit_code all` -> `/fix_code all` on the new `Slice 2A` code, run one quick live NotebookLM-style topic/PDF test, then run `/handoff`; **Stage 2 (Pedagogy & UI Spec):** run `/grill-me` (to lock the NotebookLM source-first learner flow and Jane Street pedagogy rules) -> `/eng_review` (Mid-Project Mode) to produce one approved UI plan (`docs/learningtool_ui-redesign_plan.md`); **Stage 3 (Build & Ship):** build the single approved UI, clean up `ui-option-a` and `ui-option-b`, then build `Slice 2B` (cloud packaging + Supabase sync) | Prevents drifting between backend hardening, pedagogy decisions, and UI mockups by finishing one gated stage at a time.
+- [2026-12-06] | R47 | Retrofit `learningtool` to Contract v8.4.1 (`/create_project`): add `scripts/.gitkeep` and `docs/learningtool_tasks.md` (`1/1` `backlog.md` item migrated verbatim into `Parked Ideas` + `T1–T5` roadmap tickets), and `git mv` `backlog.md`, `docs/learningtool_artifacts_index.md`, and `scripts/learningtool_scripts_index.md` into `docs/archive/` | Consolidates continuity onto `docs/learningtool_handoff.md` + `docs/learningtool_tasks.md` without creating a root `_archive/` folder or breaking `scripts/validate_phase0.py`.
 
 ## Corrections
 - [2026-11-30] | R41 | Built a compact 3-panel Option C UI mockup packed with internal project labels (`Option C · NotebookLM × Fenzo`, `PR Flow Machine`, `Studio`, `Active Checkpoint`) while core `Slice 2A` backend capabilities were still unbuilt | "im not sure what im looking at. also i want to make sure we are working on the core functionality and principals of the the tool before we start on the UI/UX" — prioritize core engine functionality and plain-English explanations before UI/UX polish | `AGENTS.core.md` §3a / project priority.
