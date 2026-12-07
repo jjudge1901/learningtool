@@ -32,6 +32,9 @@ r_id:    R51
 
 ---
 
+> [!NOTE]
+> **Superseded by [learningtool_spec.md](learningtool_spec.md) (`L2`):** Shipped `Slices 1A–1C` (`Passes 1–6` below, completed `R5–R22`) are folded into [learningtool_spec.md](learningtool_spec.md) as current truth (`30_artifacts.md` §1). Historical design rationale is retained below; `Slice 2B` (`T5`) in Part II remains the active unshipped implementation plan.
+
 ## Pass 1 — Challenge & Contradiction Audit 🧭
 
 ### 1. Does Something Already Exist That Does This?
@@ -268,7 +271,8 @@ All six sections (`Components`, `Data flow`, `Data model`, `Interfaces`, `UI sta
 
 ## `Slice 2` Pass 4 — First Slice (`Slice 2A` → `Slice 2B`) 🍰
 
-### `Slice 2A` — Live AI Goal Synthesis, Streaming PDF/Web Ingestion, Hybrid Retrieval, Multi-User Isolation & `§34` UAT Telemetry
+### `Slice 2A` — Live AI Goal Synthesis, Streaming PDF/Web Ingestion, Hybrid Retrieval, Multi-User Isolation & `§34` UAT Telemetry *(Shipped `R42–R45` — superseded by [learningtool_spec.md](learningtool_spec.md))*
+- **Status (`L2`):** Shipped and folded into master spec [learningtool_spec.md](learningtool_spec.md) as current truth; only `Slice 2B` (`T5`) below remains active for upcoming build work.
 - **Files Modified / Created:**
   - `src/db/schema.sql` & `src/db/store.ts` — Add `WAL` + `busy_timeout` pragmas, `users.auth_provider`, `learning_goals.synthesis_source`, and `source_chunks.embedding_json`.
   - `src/lib/llm/provider.ts` & `src/lib/llm/gemini-provider.ts` — Add `synthesizeGoalCurriculum(input)` (`gemini-2.5-pro` structured schema) and `embedTexts(texts)` (`text-embedding-004` batched `<=100` chunks with deterministic fallback).
@@ -318,3 +322,4 @@ An independent critic subagent ([conversation b733f9c5-a16c-41d9-8046-a4dd09353f
 - **2026-11-01 (`v03`, `antigravity`, `R13`):** Owner confirmed Year-1 concurrency (`<=15` concurrent users) and PDF upload size (`<=100 MB`) baseline on line 30 (`0` open flags remaining).
 - **2026-11-08 (`v04`, `antigravity`, `R29`):** Added Part II (`Slice 2` `/kickoff_eng_review` `Passes 1–6` for Gaps `G1–G5`) incorporating independent `steel_and_straw_men` review (`b733f9c5-a16c-41d9-8046-a4dd09353f10`).
 - **2026-12-07 (`v05`, `antigravity`, `R50`):** Consolidated shipped `Slices 1A–1C` and `Slice 2A` architecture into master spec [learningtool_spec.md](learningtool_spec.md); `Slice 2B` (`T5`) remains active in Part II.
+- **2026-12-07 (`v06`, `antigravity`, `R51`):** Restored `antigravity` tool attribution across `## Changelog` (`L1`), marked shipped `Slices 1A–1C` and `Slice 2A` sections superseded by [learningtool_spec.md](learningtool_spec.md) (`L2`), and converted header repo `file:///` links to portable relative links (`L7`).
