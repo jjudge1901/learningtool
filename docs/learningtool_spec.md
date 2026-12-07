@@ -2,11 +2,11 @@
 project: learningtool
 type:    spec
 status:  active
-version: "01"
+version: "02"
 created: 2026-12-07
 updated: 2026-12-07
 tool:    antigravity
-r_id:    R50
+r_id:    R51
 ---
 
 # learningtool — Project Specification
@@ -27,7 +27,7 @@ r_id:    R50
   - `LearningStore` wraps Node 24 built-in `node:sqlite` (`DatabaseSync`) with `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout = 5000`, file-backed `PRAGMA journal_mode = WAL` + `PRAGMA synchronous = NORMAL`, nested `SAVEPOINT` ACID transactions, deterministic `sanitizeDependencyEdges`, and `detectCycles`.
   - `seedGitLearningEnvironment` loads the deterministic `GOAL-GIT-PR-01` DAG and Tier 1–4 corpus from `data/phase0_git_fixtures.json`; `scripts/export_supabase_migration.ts` compiles `src/db/schema.sql` into `data/supabase_migration_v1.sql` (`pgvector` `vector(768)` HNSW, GIN FTS, tenant RLS across all user/goal tables, and caller-checked `record_turn_and_recompute_route` stored procedure).
 - **Domain Engines (`src/engine/`):**
-  - `CompetencyEngine` (`src/engine/competency.ts`): Evaluates binary sub-assertions (`binary_subchecks_json`), caps `cued_recognition` / multiple-choice observations at `awareness`, discounts assisted attempts (`heavy_hint`, `post_explanation_scaffolded`, `solution_revealed`), detects prerequisite anomalies (`0.18`), schedules expanding retention intervals (`3d -> 7d -> 21d -> 60d`), and manages `learner_state_snapshots` rollback (`§29`).
+  - `CompetencyEngine` (`src/engine/competency.ts`): Evaluates binary sub-assertions (`binary_subchecks_json`), caps `cued_recognition` / multiple-choice observations at `awareness`, discounts assisted attempts (`heavy_hint`, `post_explanation_scaffolded`, `solution_revealed`), detects prerequisite anomalies (`0.18`), schedules fixed per-level retention intervals (`working_knowledge` -> `3d`, `proficiency` -> `7d`, `mastery` -> `21d`; `null` otherwise, `src/engine/competency.ts:239-246`), and manages `learner_state_snapshots` rollback (`§29`).
   - `SyllabusRouter` (`src/engine/syllabus-router.ts`): Atomically recomputes `living_syllabus_routes` and `route_revisions`, enforces blocking `capability_concepts` and `capability_dependencies`, manages the `active_remediation_detour_json` stack (`0.48`), tracks deep-dive drift (`>=30%` non-core share, `§17`), and isolates `learning_engagement_state` (`§16.1`) from competency.
   - `SocraticTutorEngine` (`src/engine/socratic-tutor.ts`): Runs two-stage anti-cueing (`diagnose_error -> guiding_question -> progressive_hint -> prerequisite_decomposition`), handles `"i have no idea"` without full-solution dumps (`0.48`), provides the deterministic `Switch to Direct Explanation (Marks Attempt Assisted)` escalation (`§3.2`), normalizes spoken transcripts (`§15B`), and commits turn evaluations + route updates in one transaction after LLM completion.
   - `GoalOrchestrator` (`src/engine/goal-orchestrator.ts`): Executes the `§4.1` / `§33` Goal Creation Interview, arbitrary-topic and source-grounded curriculum synthesis (`gemini-2.5-pro` structured schema + `sanitizeDependencyEdges` + deterministic fallback), and cross-goal `Concept Graph` reuse (`0.46`).
@@ -66,4 +66,5 @@ r_id:    R50
 - **Consolidated & Archived Artifacts (`docs/archive/`):** [backlog.md](archive/backlog.md) (`docs/archive/backlog.md`), [learningtool_artifacts_index.md](archive/learningtool_artifacts_index.md) (`docs/archive/learningtool_artifacts_index.md`), [learningtool_scripts_index.md](archive/learningtool_scripts_index.md) (`docs/archive/learningtool_scripts_index.md`), plus upstream specification `adaptive_learning_platform_handoff_spec_v2.3.md` (`§1–46.1`).
 
 ## Changelog
-- **2026-12-07 (`v01`, `R50`):** Synthesized master Project Specification from `Slices 1A–1C` and hardened `Slice 2A` codebase (`src/`, `scripts/`, `data/`, `tests/`) and project artifacts during `/upgrade_project` to Contract v8.4.3 parity.
+- **2026-12-07 (`v01`, `antigravity`, `R50`):** Synthesized master Project Specification from `Slices 1A–1C` and hardened `Slice 2A` codebase (`src/`, `scripts/`, `data/`, `tests/`) and project artifacts during `/upgrade_project` to Contract v8.4.3 parity.
+- **2026-12-07 (`v02`, `antigravity`, `R51`):** Corrected `CompetencyEngine` retention interval specification (`M1`) to match `src/engine/competency.ts:239-246` (`3d` / `7d` / `21d` by level).
