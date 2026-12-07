@@ -22,7 +22,7 @@ asana:   unlinked
 - [ ] **T5** — Stage 3B (`Slice 2B` Cloud Packaging & Sync): package stateful Node 24 Docker container (`Dockerfile`, `fly.toml` / `render.yaml`) with SQLite `WAL` persistent volume configuration and optional async `SupabaseSyncBridge` (`tests/slice2b-cloud-deployment.test.ts`). *Done when:* `npm test` including `tests/slice2b-cloud-deployment.test.ts` passes (`0` failures).
 
 ## Approved Mid-Build Additions (A#)
-- *(None yet — log approved mid-build scope additions here as `- [ ] **A1 [ADDED · YYYY-MM-DD]** ...` without derailing the active commit.)*
+- [ ] **A1 [ADDED · 2026-12-07]** (`M3`) — Teach `~/.gemini/scripts/validate_pass.py` (`_is_allowed_root_file`) in `agent-governance` to accept git worktree `.git` pointer files natively, then remove the `allowed_root_files: [".git"]` workaround from `validate_pass.json`. *Done when:* `validate_pass.py --check-project` passes `0 FAIL` in both a git worktree and `main` without `allowed_root_files: [".git"]`.
 
 ## Parked Ideas
 - [2026-11-01] | Feature | Wire `data/phase0_git_fixtures.json` into V1 Tutor Engine and Evidence Model automated behavioral regression test runner once V1 test harness is implemented.
