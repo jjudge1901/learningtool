@@ -2,21 +2,21 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "17"
+version: "18"
 created: 2026-11-01
 updated: 2026-12-07
 tool:    antigravity
-r_id:    R50
+r_id:    R51
 ---
 
 # learningtool — Handoff
 
-## Current State — R50 · 2026-12-07 01:43 · antigravity
-Goal:       Upgrade `learningtool` to full Contract v8.4.3 parity (`/upgrade_project`) inside isolated worktree `record_baseline_sha` from `baseline_sha = 23133dc589c600970957b3714f97175852f6d4d7`.
-State:      Completed `/upgrade_project` from `baseline_sha = 23133dc589c600970957b3714f97175852f6d4d7`: added `*.env` to `.gitignore`, configured `validate_pass.json`, synthesized master spec `docs/learningtool_spec.md` (`v01`), updated `docs/learningtool_design_plan.md` (`v05` `## Changelog`), `docs/learningtool_tasks.md` (`v02`, `spec: docs/learningtool_spec.md`), and archived index headers (`status: superseded`), kept all 99 `assets/phase0-evidence/*` links in `docs/learningtool_phase0-benchmark_review.md` intact, and passed `npm test` (`81/81`), `validate_pass.py --check-project` (`0 FAIL`), and `validate_pass.py --check-upgrade 23133dc589c600970957b3714f97175852f6d4d7` (`0 FAIL`).
-Files:      `.gitignore`, `validate_pass.json`, `docs/learningtool_spec.md`, `docs/learningtool_design_plan.md`, `docs/learningtool_tasks.md`, `docs/learningtool_handoff.md`, `docs/archive/learningtool_artifacts_index.md`, `docs/archive/learningtool_scripts_index.md`
-Next step:  Execute `T2` in `docs/learningtool_tasks.md` — finish Stage 1 (`Core Engine Hardening`; `R44` `/audit_code all` and `R45` `/fix_code all` are complete at `cb0dc20` with `81/81` tests passing) by running one live NotebookLM-style topic/PDF smoke test and `/handoff` (plus `git pull --rebase` and `git push origin main` once Windows `schannel` TLS trust is restored).
-Blocked by: None.
+## Current State — R51 · 2026-12-07 02:19 · antigravity
+Goal:       Apply `/upgrade_project` review findings (`M1–M4`, `L1–L8`) as atomic commits on `record_baseline_sha` (`baseline_sha = 23133dc589c600970957b3714f97175852f6d4d7`) and prepare fast-forward merge into `main`.
+State:      Completed `/upgrade_project` and review remediations from `baseline_sha = 23133dc589c600970957b3714f97175852f6d4d7`: synthesized `docs/learningtool_spec.md` (`v02`), fixed `scripts/validate_phase0.py` CRLF frontmatter check (`M2`), logged open tickets `A1` (`M3`) and `A2` (`L6`) in `docs/learningtool_tasks.md`, kept all 99 `assets/phase0-evidence/*` links in `docs/learningtool_phase0-benchmark_review.md` intact, and passed `npm test` (`81/81`), `validate_phase0.py`, `validate_pass.py --check-project` (`0 FAIL`), and `validate_pass.py --check-upgrade 23133dc589c600970957b3714f97175852f6d4d7` (`0 FAIL`).
+Files:      `.gitignore`, `validate_pass.json`, `scripts/validate_phase0.py`, `tests/slice1c-gemini-and-supabase.test.ts`, `docs/learningtool_spec.md`, `docs/learningtool_design_plan.md`, `docs/learningtool_tasks.md`, `docs/learningtool_handoff.md`, `docs/learningtool_all-audit_review.md`, `docs/learningtool_phase0-benchmark_review.md`, `docs/learningtool_phase0-stimulus_tests.md`, `docs/archive/learningtool_artifacts_index.md`, `docs/archive/learningtool_scripts_index.md`
+Next step:  Resolve the 4 uncommitted edits on `main` (`C:/Users/jjudg/.gemini/projects/learningtool`) after owner confirmation (`N3`), fast-forward `main` to `record_baseline_sha`, re-verify `scripts/validate_phase0.py` on `main`, and push `origin/main`; then execute `T2` (and open mid-build additions `A1`/`A2`) in `docs/learningtool_tasks.md`.
+Blocked by: Owner confirmation before discarding the 4 uncommitted leftover edits on `main` (`N3`).
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`); do not jump ahead to Stage 2 or Stage 3 UI work before Stage 1 Core Engine Hardening finishes (`R41`, `R43`).
 
 ## Locked Decisions
