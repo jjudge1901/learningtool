@@ -5,9 +5,9 @@ type:    index
 status:  superseded
 version: "03"
 created: 2026-11-01
-updated: 2026-12-07
+updated: 2026-11-01
 tool:    antigravity
-r_id:    R50
+r_id:    R8
 ---
 
 # Scripts Index — learningtool

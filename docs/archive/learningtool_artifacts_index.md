@@ -5,9 +5,9 @@ type:    index
 status:  superseded
 version: "14"
 created: 2026-11-01
-updated: 2026-12-07
+updated: 2026-11-08
 tool:    antigravity
-r_id:    R50
+r_id:    R29
 ---
 
 # Artifact Index — learningtool
