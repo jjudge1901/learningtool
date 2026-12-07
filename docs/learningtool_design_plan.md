@@ -3,11 +3,11 @@ project: learningtool
 topic:   design
 type:    plan
 status:  active
-version: "05"
+version: "06"
 created: 2026-11-01
 updated: 2026-12-07
 tool:    antigravity
-r_id:    R50
+r_id:    R51
 ---
 
 # Adaptive Learning Platform (`learningtool`) — Architecture & Implementation Proposal (`/kickoff_eng_review`)
@@ -313,8 +313,8 @@ An independent critic subagent ([conversation b733f9c5-a16c-41d9-8046-a4dd09353f
 
 ## Changelog
 
-- **2026-11-01 (`v01`, `R4`):** Created — complete §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` design plan incorporating independent `steel_and_straw_men` stress-test revisions.
-- **2026-11-01 (`v02`, `R5`):** Approved by owner (`status: active`) and launched `Slice 1A.1` implementation.
-- **2026-11-01 (`v03`, `R13`):** Owner confirmed Year-1 concurrency (`<=15` concurrent users) and PDF upload size (`<=100 MB`) baseline on line 30 (`0` open flags remaining).
-- **2026-11-08 (`v04`, `R29`):** Added Part II (`Slice 2` `/kickoff_eng_review` `Passes 1–6` for Gaps `G1–G5`) incorporating independent `steel_and_straw_men` review (`b733f9c5-a16c-41d9-8046-a4dd09353f10`).
-- **2026-12-07 (`v05`, `R50`):** Consolidated shipped `Slices 1A–1C` and `Slice 2A` architecture into master spec [learningtool_spec.md](learningtool_spec.md); `Slice 2B` (`T5`) remains active in Part II.
+- **2026-11-01 (`v01`, `antigravity`, `R4`):** Created — complete §38/§45 Architecture & Implementation Proposal and `/kickoff_eng_review` design plan incorporating independent `steel_and_straw_men` stress-test revisions.
+- **2026-11-01 (`v02`, `antigravity`, `R5`):** Approved by owner (`status: active`) and launched `Slice 1A.1` implementation.
+- **2026-11-01 (`v03`, `antigravity`, `R13`):** Owner confirmed Year-1 concurrency (`<=15` concurrent users) and PDF upload size (`<=100 MB`) baseline on line 30 (`0` open flags remaining).
+- **2026-11-08 (`v04`, `antigravity`, `R29`):** Added Part II (`Slice 2` `/kickoff_eng_review` `Passes 1–6` for Gaps `G1–G5`) incorporating independent `steel_and_straw_men` review (`b733f9c5-a16c-41d9-8046-a4dd09353f10`).
+- **2026-12-07 (`v05`, `antigravity`, `R50`):** Consolidated shipped `Slices 1A–1C` and `Slice 2A` architecture into master spec [learningtool_spec.md](learningtool_spec.md); `Slice 2B` (`T5`) remains active in Part II.
