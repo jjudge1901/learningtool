@@ -15,6 +15,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -230,60 +231,70 @@ describe("Slice 1C — Live Gemini Structured-Output Provider & Supabase Migrati
   });
 
   it("Persistent SQLite storage (data/learningtool.db) preserves turns/notes across restarts and loadDotEnvIfPresent parses .env", async () => {
-    const scratchDir = path.resolve(PROJECT_ROOT, "scratch");
-    fs.mkdirSync(scratchDir, { recursive: true });
-    const persistentDbPath = path.resolve(
-      scratchDir,
-      `test_persist_${Date.now()}.db`
-    );
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "learningtool-slice1c-"));
+    const persistentDbPath = path.join(tempDir, `test_persist_${Date.now()}.db`);
+    let session1: WorkspaceService | null = null;
+    let session2: WorkspaceService | null = null;
 
-    // 1. First server session: initialize DB, submit a turn, and add a highlight note
-    const session1 = new WorkspaceService(persistentDbPath);
-    const turn1 = await session1.submitWorkspaceTurn({
-      conceptId: "CON-BRANCH-ISOLATION",
-      criterionId: "CRIT-BRANCH-ISOLATION",
-      learnerUtterance:
-        "A branch is a parallel feature offshoot that isolates commits so main stays unchanged.",
-    });
-    assert.equal(turn1.turnResult.competencyState.currentLevel, "working_knowledge");
+    try {
+      // 1. First server session: initialize DB, submit a turn, and add a highlight note
+      session1 = new WorkspaceService(persistentDbPath);
+      const turn1 = await session1.submitWorkspaceTurn({
+        conceptId: "CON-BRANCH-ISOLATION",
+        criterionId: "CRIT-BRANCH-ISOLATION",
+        learnerUtterance:
+          "A branch is a parallel feature offshoot that isolates commits so main stays unchanged.",
+      });
+      assert.equal(turn1.turnResult.competencyState.currentLevel, "working_knowledge");
 
-    session1.addWorkspaceNote({
-      sourceChunkId: "CHK-SRC-T1-GH-PR-1",
-      selectionText: "Draft pull requests cannot be merged until marked ready.",
-      noteType: "highlight",
-      learnerComment: "Persisted across restart check",
-    });
-    session1.store.db.close();
+      session1.addWorkspaceNote({
+        sourceChunkId: "CHK-SRC-T1-GH-PR-1",
+        selectionText: "Draft pull requests cannot be merged until marked ready.",
+        noteType: "highlight",
+        learnerComment: "Persisted across restart check",
+      });
+      session1.store.db.close();
+      session1 = null;
 
-    // 2. Second server session against the same SQLite file: verify idempotent seed & state preservation
-    const session2 = new WorkspaceService(persistentDbPath);
-    const state2 = session2.getWorkspaceState();
-    const branchNode = state2.concepts.find((c) => c.id === "CON-BRANCH-ISOLATION");
-    assert.equal(branchNode?.competencyState.currentLevel, "working_knowledge");
-    assert.ok(
-      state2.highlightsAndNotes.some(
-        (n) => n.learnerComment === "Persisted across restart check"
-      )
-    );
+      // 2. Second server session against the same SQLite file: verify idempotent seed & state preservation
+      session2 = new WorkspaceService(persistentDbPath);
+      const state2 = session2.getWorkspaceState();
+      const branchNode = state2.concepts.find((c) => c.id === "CON-BRANCH-ISOLATION");
+      assert.equal(branchNode?.competencyState.currentLevel, "working_knowledge");
+      assert.ok(
+        state2.highlightsAndNotes.some(
+          (n) => n.learnerComment === "Persisted across restart check"
+        )
+      );
 
-    // Verify subsequent writes in Session 2 do not collide with Session 1 primary keys
-    const note2 = session2.addWorkspaceNote({
-      sourceChunkId: "CHK-SRC-T1-GH-PR-1",
-      selectionText: "Second session highlight",
-      noteType: "highlight",
-      learnerComment: "No ID collision after restart",
-    });
-    assert.ok(note2.savedNote.noteId);
-    session2.store.db.close();
+      // Verify subsequent writes in Session 2 do not collide with Session 1 primary keys
+      const note2 = session2.addWorkspaceNote({
+        sourceChunkId: "CHK-SRC-T1-GH-PR-1",
+        selectionText: "Second session highlight",
+        noteType: "highlight",
+        learnerComment: "No ID collision after restart",
+      });
+      assert.ok(note2.savedNote.noteId);
+      session2.store.db.close();
+      session2 = null;
 
-    // 3. Verify loadDotEnvIfPresent parses key=value lines cleanly
-    const sampleEnvPath = path.resolve(scratchDir, "sample_test.env");
-    fs.writeFileSync(
-      sampleEnvPath,
-      "# Comment line\nTEST_LEARNINGTOOL_ENV_VAR=\"verified_dotenv_value\"\n",
-      "utf8"
-    );
-    const parsedEnv = loadDotEnvIfPresent(sampleEnvPath);
-    assert.equal(parsedEnv.TEST_LEARNINGTOOL_ENV_VAR, "verified_dotenv_value");
+      // 3. Verify loadDotEnvIfPresent parses key=value lines cleanly
+      const sampleEnvPath = path.join(tempDir, "sample_test.env");
+      fs.writeFileSync(
+        sampleEnvPath,
+        "# Comment line\nTEST_LEARNINGTOOL_ENV_VAR=\"verified_dotenv_value\"\n",
+        "utf8"
+      );
+      const parsedEnv = loadDotEnvIfPresent(sampleEnvPath);
+      assert.equal(parsedEnv.TEST_LEARNINGTOOL_ENV_VAR, "verified_dotenv_value");
+    } finally {
+      try {
+        session1?.store.db.close();
+      } catch {}
+      try {
+        session2?.store.db.close();
+      } catch {}
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });
