@@ -23,6 +23,7 @@ asana:   unlinked
 
 ## Approved Mid-Build Additions (A#)
 - [ ] **A1 [ADDED · 2026-12-07]** (`M3`) — Teach `~/.gemini/scripts/validate_pass.py` (`_is_allowed_root_file`) in `agent-governance` to accept git worktree `.git` pointer files natively, then remove the `allowed_root_files: [".git"]` workaround from `validate_pass.json`. *Done when:* `validate_pass.py --check-project` passes `0 FAIL` in both a git worktree and `main` without `allowed_root_files: [".git"]`.
+- [ ] **A2 [ADDED · 2026-12-07]** (`L6`) — Review and clean up stale git worktrees and branches from earlier attempts (`fix_missing_evidence_links` and `upgrade_learningtool_benchmark_docs` at `c36f759`, plus `subagent-UI-Option-A/B-Branch-Builder-*`) once owner approves removal (`N3`). *Done when:* `git worktree list` and `git branch` retain only active owner-approved branches and worktrees.
 
 ## Parked Ideas
 - [2026-11-01] | Feature | Wire `data/phase0_git_fixtures.json` into V1 Tutor Engine and Evidence Model automated behavioral regression test runner once V1 test harness is implemented.
