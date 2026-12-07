@@ -47,7 +47,7 @@ def main() -> int:
         except UnicodeDecodeError as exc:
             errors.append(f"UTF-8 decode error in {md_path.name}: {exc}")
             continue
-        if not text.startswith("---\n"):
+        if not (text.startswith("---\n") or text.startswith("---\r\n")):
             errors.append(f"Missing YAML frontmatter in {md_path.name}")
         if "@me:" in text or "@me?" in text:
             errors.append(f"Unanswered @me comment found in {md_path.name}")
