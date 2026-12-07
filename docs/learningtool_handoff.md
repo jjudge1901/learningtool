@@ -2,20 +2,20 @@
 project: learningtool
 type:    handoff
 status:  active
-version: "18"
+version: "19"
 created: 2026-11-01
 updated: 2026-12-07
 tool:    antigravity
-r_id:    R51
+r_id:    R52
 ---
 
 # learningtool — Handoff
 
-## Current State — R51 · 2026-12-07 02:19 · antigravity
-Goal:       Apply `/upgrade_project` review findings (`M1–M4`, `L1–L8`) as atomic commits on `record_baseline_sha` (`baseline_sha = 23133dc589c600970957b3714f97175852f6d4d7`) and prepare fast-forward merge into `main`.
-State:      Completed `/upgrade_project` and review remediations from `baseline_sha = 23133dc589c600970957b3714f97175852f6d4d7`: synthesized `docs/learningtool_spec.md` (`v02`), fixed `scripts/validate_phase0.py` CRLF frontmatter check (`M2`), logged open tickets `A1` (`M3`) and `A2` (`L6`) in `docs/learningtool_tasks.md`, kept all 99 `assets/phase0-evidence/*` links in `docs/learningtool_phase0-benchmark_review.md` intact, and passed `npm test` (`81/81`), `validate_phase0.py`, `validate_pass.py --check-project` (`0 FAIL`), and `validate_pass.py --check-upgrade 23133dc589c600970957b3714f97175852f6d4d7` (`0 FAIL`).
-Files:      `.gitignore`, `validate_pass.json`, `scripts/validate_phase0.py`, `tests/slice1c-gemini-and-supabase.test.ts`, `docs/learningtool_spec.md`, `docs/learningtool_design_plan.md`, `docs/learningtool_tasks.md`, `docs/learningtool_handoff.md`, `docs/learningtool_all-audit_review.md`, `docs/learningtool_phase0-benchmark_review.md`, `docs/learningtool_phase0-stimulus_tests.md`, `docs/archive/learningtool_artifacts_index.md`, `docs/archive/learningtool_scripts_index.md`
-Next step:  Resolve the 4 uncommitted edits on `main` (`C:/Users/jjudg/.gemini/projects/learningtool`) after owner confirmation (`N3`), fast-forward `main` to `record_baseline_sha`, re-verify `scripts/validate_phase0.py` on `main`, and push `origin/main`; then execute `T2` (and open mid-build additions `A1`/`A2`) in `docs/learningtool_tasks.md`.
+## Current State — R52 · 2026-12-07 02:54 · antigravity
+Goal:       Close ticket `A1` (`M3`) on `record_baseline_sha` after `agent-governance` (`844250b`) added native git worktree `.git` pointer support to `validate_pass.py`, and prepare fast-forward merge into `main`.
+State:      Completed `/upgrade_project`, all 12 review items, and `A1` (`af0b7f6`) from `baseline_sha = 23133dc589c600970957b3714f97175852f6d4d7`: removed `allowed_root_files: [".git"]` from `validate_pass.json`, marked `A1` `[x]` (`af0b7f6`, `agent-governance@844250b`) in `docs/learningtool_tasks.md` (`v04`), kept all 99 `assets/phase0-evidence/*` links in `docs/learningtool_phase0-benchmark_review.md` intact, and passed `npm test` (`81/81`), `validate_phase0.py`, `validate_pass.py --check-project` (`0 FAIL`), and `validate_pass.py --check-upgrade 23133dc589c600970957b3714f97175852f6d4d7` (`0 FAIL`).
+Files:      `validate_pass.json`, `docs/learningtool_tasks.md`, `docs/learningtool_handoff.md`
+Next step:  Resolve the 4 uncommitted edits on `main` (`C:/Users/jjudg/.gemini/projects/learningtool`) after owner confirmation (`N3`), fast-forward `main` to `record_baseline_sha`, re-verify `scripts/validate_phase0.py` on `main`, and push `origin/main`; then execute `T2` (and open mid-build ticket `A2`) in `docs/learningtool_tasks.md`.
 Blocked by: Owner confirmation before discarding the 4 uncommitted leftover edits on `main` (`N3`).
 Do not:     Do not make Gemini Notebook a production dependency (§45A); do not add Pomodoro, Obsidian integration, or a productivity subsystem (§41.1, §45A.1); do not emit Google Search URLs as source citations (`0.37–0.38`); do not delete the line 30 `[ASSUMPTION]` token in `docs/learningtool_design_plan.md` (`N5`); do not jump ahead to Stage 2 or Stage 3 UI work before Stage 1 Core Engine Hardening finishes (`R41`, `R43`).
 
@@ -43,6 +43,7 @@ Do not:     Do not make Gemini Notebook a production dependency (§45A); do not 
 - [2026-12-06] | R47 | Retrofit `learningtool` to Contract v8.4.1 (`/create_project`): add `scripts/.gitkeep` and `docs/learningtool_tasks.md` (`1/1` `backlog.md` item migrated verbatim into `Parked Ideas` + `T1–T5` roadmap tickets), and `git mv` `backlog.md`, `docs/learningtool_artifacts_index.md`, and `scripts/learningtool_scripts_index.md` into `docs/archive/` | Consolidates continuity onto `docs/learningtool_handoff.md` + `docs/learningtool_tasks.md` without creating a root `_archive/` folder or breaking `scripts/validate_phase0.py`.
 - [2026-12-07] | R50 | Upgrade `learningtool` to Contract v8.4.3 parity (`/upgrade_project`) in clean worktree `record_baseline_sha` from `baseline_sha = 23133dc589c600970957b3714f97175852f6d4d7`: synthesize `docs/learningtool_spec.md` (`v01`), configure `validate_pass.json` (`allowed_root_files: [".git"]` + `smoke_test`) and `.gitignore` (`*.env`), preserve all 99 `assets/phase0-evidence/*` links in `docs/learningtool_phase0-benchmark_review.md` and `Slice 2B` in `docs/learningtool_design_plan.md` (`v05`), and mark archived v8.3 indexes `status: superseded` | Achieves `0 FAIL` on `--check-project` and `--check-upgrade` without colliding with uncommitted edits on `main`.
 - [2026-12-07] | R51 | Use `node --test "tests/*.test.ts"` as `smoke_test` in `validate_pass.json` (`L3`) | Avoids duplicating the explicit test-file list from `package.json` while running directly via Node 24 without a Windows `cmd.exe` shell (`npm.cmd`).
+- [2026-12-07] | R52 | Remove `allowed_root_files: [".git"]` from `validate_pass.json` (`af0b7f6`) and close ticket `A1` (`M3`) after `agent-governance` (`844250b`) added native `gitdir:` worktree `.git` pointer detection to `validate_pass.py` | Eliminates per-project worktree allowlist workarounds across both worktree and `main` checkouts.
 
 ## Corrections
 - [2026-11-30] | R41 | Built a compact 3-panel Option C UI mockup packed with internal project labels (`Option C · NotebookLM × Fenzo`, `PR Flow Machine`, `Studio`, `Active Checkpoint`) while core `Slice 2A` backend capabilities were still unbuilt | "im not sure what im looking at. also i want to make sure we are working on the core functionality and principals of the the tool before we start on the UI/UX" — prioritize core engine functionality and plain-English explanations before UI/UX polish | `AGENTS.core.md` §3a / project priority.

@@ -3,11 +3,11 @@ project: learningtool
 topic:   roadmap
 type:    tasks
 status:  active
-version: "03"
+version: "04"
 created: 2026-12-06
 updated: 2026-12-07
 tool:    antigravity
-r_id:    R51
+r_id:    R52
 spec:    docs/learningtool_spec.md
 asana:   unlinked
 ---
@@ -22,7 +22,7 @@ asana:   unlinked
 - [ ] **T5** — Stage 3B (`Slice 2B` Cloud Packaging & Sync): package stateful Node 24 Docker container (`Dockerfile`, `fly.toml` / `render.yaml`) with SQLite `WAL` persistent volume configuration and optional async `SupabaseSyncBridge` (`tests/slice2b-cloud-deployment.test.ts`). *Done when:* `npm test` including `tests/slice2b-cloud-deployment.test.ts` passes (`0` failures).
 
 ## Approved Mid-Build Additions (A#)
-- [ ] **A1 [ADDED · 2026-12-07]** (`M3`) — Teach `~/.gemini/scripts/validate_pass.py` (`_is_allowed_root_file`) in `agent-governance` to accept git worktree `.git` pointer files natively, then remove the `allowed_root_files: [".git"]` workaround from `validate_pass.json`. *Done when:* `validate_pass.py --check-project` passes `0 FAIL` in both a git worktree and `main` without `allowed_root_files: [".git"]`.
+- [x] **A1 [ADDED · 2026-12-07]** (`af0b7f6`, `agent-governance@844250b`, `M3`) — Teach `~/.gemini/scripts/validate_pass.py` (`_is_allowed_root_file`) in `agent-governance` to accept git worktree `.git` pointer files natively, then remove the `allowed_root_files: [".git"]` workaround from `validate_pass.json`. *Done when:* `validate_pass.py --check-project` passes `0 FAIL` in both a git worktree and `main` without `allowed_root_files: [".git"]`.
 - [ ] **A2 [ADDED · 2026-12-07]** (`L6`) — Review and clean up stale git worktrees and branches from earlier attempts (`fix_missing_evidence_links` and `upgrade_learningtool_benchmark_docs` at `c36f759`, plus `subagent-UI-Option-A/B-Branch-Builder-*`) once owner approves removal (`N3`). *Done when:* `git worktree list` and `git branch` retain only active owner-approved branches and worktrees.
 
 ## Parked Ideas
