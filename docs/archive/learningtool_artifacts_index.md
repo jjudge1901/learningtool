@@ -2,12 +2,12 @@
 project: learningtool
 topic:   artifacts
 type:    index
-status:  active
+status:  superseded
 version: "14"
 created: 2026-11-01
-updated: 2026-11-08
+updated: 2026-12-07
 tool:    antigravity
-r_id:    R29
+r_id:    R50
 ---
 
 # Artifact Index — learningtool

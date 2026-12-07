@@ -2,12 +2,12 @@
 project: learningtool
 topic:   scripts
 type:    index
-status:  active
+status:  superseded
 version: "03"
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-12-07
 tool:    antigravity
-r_id:    R8
+r_id:    R50
 ---
 
 # Scripts Index — learningtool

@@ -3,12 +3,12 @@ project: learningtool
 topic:   roadmap
 type:    tasks
 status:  active
-version: "01"
+version: "02"
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 tool:    antigravity
-r_id:    R47
-spec:    docs/learningtool_design_plan.md
+r_id:    R50
+spec:    docs/learningtool_spec.md
 asana:   unlinked
 ---
 
@@ -26,3 +26,4 @@ asana:   unlinked
 
 ## Parked Ideas
 - [2026-11-01] | Feature | Wire `data/phase0_git_fixtures.json` into V1 Tutor Engine and Evidence Model automated behavioral regression test runner once V1 test harness is implemented.
+- [2026-12-07] | Bug | Update `scripts/validate_phase0.py` line 50 frontmatter check (`text.startswith("---\n")`) to accept Windows CRLF (`"---\r\n"`) checkouts.

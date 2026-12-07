@@ -1,0 +1,8 @@
+{
+  "project_prefix": "learningtool",
+  "repo_type": "code",
+  "smoke_test": "node --test tests/phase0-regression.test.ts tests/slice1a2-workspace-ui.test.ts tests/slice1b-ingestion-and-voice.test.ts tests/slice1c-gemini-and-supabase.test.ts tests/audit-fixes.test.ts tests/slice2a-live-synthesis-and-uat.test.ts tests/slice2a-audit-fixes.test.ts",
+  "allowed_root_files": [
+    ".git"
+  ]
+}
