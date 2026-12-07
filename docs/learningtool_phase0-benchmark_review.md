@@ -13,8 +13,8 @@ r_id:    R3
 # Phase 0 — Gemini Notebook Behavioral Benchmark
 
 **Spec Reference:** [adaptive_learning_platform_handoff_spec_v2.3.md](file:///C:/Users/jjudg/Documents/Codex/2026-09-19/referenced-chatgpt-conversation-this-is-an/outputs/adaptive_learning_platform_handoff_spec_v2.3.md), §45A / §45A.1 / §45A.2  
-**Stimulus Pack & V1 Test Spec:** [learningtool_phase0-stimulus_tests.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/docs/learningtool_phase0-stimulus_tests.md)  
-**Machine-Readable Fixture:** [phase0_git_fixtures.json](file:///c:/Users/jjudg/.gemini/projects/learningtool/data/phase0_git_fixtures.json)  
+**Stimulus Pack & V1 Test Spec:** [learningtool_phase0-stimulus_tests.md](learningtool_phase0-stimulus_tests.md)  
+**Machine-Readable Fixture:** [phase0_git_fixtures.json](../data/phase0_git_fixtures.json)  
 **Status:** Complete — All 32 evaluation items (`A1–A17`, `B1–B9`, `C1–C6`) classified across observations `0.1–0.48` with explicit boundary labels (`N4`, `N7`) and §44–44.2 decision traceability  
 **Bounded Learning Goal:** Git & GitHub — sufficient to use confidently in normal development workflows  
 **Reference Product:** Google Gemini Notebook / Study Notebook  

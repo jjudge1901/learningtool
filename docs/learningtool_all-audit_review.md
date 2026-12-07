@@ -3,11 +3,11 @@ project: learningtool
 topic:   all-audit
 type:    review
 status:  active
-version: "04"
+version: "05"
 created: 2026-11-01
-updated: 2026-11-30
+updated: 2026-12-07
 tool:    antigravity
-r_id:    R45
+r_id:    R51
 ---
 
 # Read-Only Code Audit (`all` Lenses) — `learningtool`
@@ -21,24 +21,24 @@ r_id:    R45
 
 ### Coverage (Slice 2A — Commit `17cb588` / `375a510`)
 - **Read fully (`17 of 17` files under `src/`, `100%` line coverage across the 4 lens auditors):**
-  1. [schema.sql](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/schema.sql#L1-L343) (`1–343 of 343`)
-  2. [store.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/store.ts#L1-L252) (`1–252 of 252`)
-  3. [seed-git-goal.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/seed-git-goal.ts#L1-L530) (`1–530 of 530`)
-  4. [provider.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/lib/llm/provider.ts#L1-L602) (`1–602 of 602`)
-  5. [gemini-provider.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/lib/llm/gemini-provider.ts#L1-L662) (`1–662 of 662`)
-  6. [competency.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/competency.ts#L1-L597) (`1–597 of 597`)
-  7. [syllabus-router.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/syllabus-router.ts#L1-L615) (`1–615 of 615`)
-  8. [socratic-tutor.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/socratic-tutor.ts#L1-L533) (`1–533 of 533`)
-  9. [goal-orchestrator.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/goal-orchestrator.ts#L1-L767) (`1–767 of 767`)
-  10. [source-pipeline.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/source-pipeline.ts#L1-L841) (`1–841 of 841`)
-  11. [auth.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/auth.ts#L1-L227) (`1–227 of 227`)
-  12. [workspace-service.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/workspace-service.ts#L1-L1420) (`1–1420 of 1420`)
-  13. [app-server.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/app-server.ts#L1-L336) (`1–336 of 336`)
-  14. [workspace-renderer.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/ui/workspace-renderer.ts#L1-L2015) (`1–2015 of 2015`)
-  15. [route.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/api/workspace/[action]/route.ts#L1-L293) (`1–293 of 293`)
-  16. [page-controller.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/workspace/[goalId]/page-controller.ts#L1-L38) (`1–38 of 38`)
-  17. [page.tsx](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/workspace/[goalId]/page.tsx#L1-L24) (`1–24 of 24`)
-- **Additional project files read completely:** [package.json](file:///c:/Users/jjudg/.gemini/projects/learningtool/package.json#L1-L12), [backlog.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/backlog.md#L1-L10), [learningtool_handoff.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/docs/learningtool_handoff.md#L1-L45), [export_supabase_migration.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/scripts/export_supabase_migration.ts#L1-L272), [supabase_migration_v1.sql](file:///c:/Users/jjudg/.gemini/projects/learningtool/data/supabase_migration_v1.sql#L365-L561), [slice2a-live-synthesis-and-uat.test.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/tests/slice2a-live-synthesis-and-uat.test.ts#L1-L478).
+  1. [schema.sql](../src/db/schema.sql#L1-L343) (`1–343 of 343`)
+  2. [store.ts](../src/db/store.ts#L1-L252) (`1–252 of 252`)
+  3. [seed-git-goal.ts](../src/db/seed-git-goal.ts#L1-L530) (`1–530 of 530`)
+  4. [provider.ts](../src/lib/llm/provider.ts#L1-L602) (`1–602 of 602`)
+  5. [gemini-provider.ts](../src/lib/llm/gemini-provider.ts#L1-L662) (`1–662 of 662`)
+  6. [competency.ts](../src/engine/competency.ts#L1-L597) (`1–597 of 597`)
+  7. [syllabus-router.ts](../src/engine/syllabus-router.ts#L1-L615) (`1–615 of 615`)
+  8. [socratic-tutor.ts](../src/engine/socratic-tutor.ts#L1-L533) (`1–533 of 533`)
+  9. [goal-orchestrator.ts](../src/engine/goal-orchestrator.ts#L1-L767) (`1–767 of 767`)
+  10. [source-pipeline.ts](../src/engine/source-pipeline.ts#L1-L841) (`1–841 of 841`)
+  11. [auth.ts](../src/server/auth.ts#L1-L227) (`1–227 of 227`)
+  12. [workspace-service.ts](../src/server/workspace-service.ts#L1-L1420) (`1–1420 of 1420`)
+  13. [app-server.ts](../src/server/app-server.ts#L1-L336) (`1–336 of 336`)
+  14. [workspace-renderer.ts](../src/ui/workspace-renderer.ts#L1-L2015) (`1–2015 of 2015`)
+  15. [route.ts](../src/app/api/workspace/[action]/route.ts#L1-L293) (`1–293 of 293`)
+  16. [page-controller.ts](../src/app/workspace/[goalId]/page-controller.ts#L1-L38) (`1–38 of 38`)
+  17. [page.tsx](../src/app/workspace/[goalId]/page.tsx#L1-L24) (`1–24 of 24`)
+- **Additional project files read completely:** [package.json](../package.json#L1-L12), [backlog.md](archive/backlog.md#L1-L10), [learningtool_handoff.md](learningtool_handoff.md#L1-L45), [export_supabase_migration.ts](../scripts/export_supabase_migration.ts#L1-L272), [supabase_migration_v1.sql](../data/supabase_migration_v1.sql#L365-L561), [slice2a-live-synthesis-and-uat.test.ts](../tests/slice2a-live-synthesis-and-uat.test.ts#L1-L478).
 - **Skimmed / Skipped:** None (`0` source files skimmed or skipped). `tsc`, `eslint`, `knip`, `ts-prune`, `semgrep` are not installed; `npm audit` reports `0` dependencies (`package.json` has zero runtime/dev packages).
 - **Slice 2A Data-Flow Delta (Pass 1):**
   - `Request` → `resolveRequestUser` (`src/server/auth.ts`, `AUTH_MODE=local_uat|supabase_jwt`) → `ensureUserWorkspace` → either raw binary `POST /api/workspace/upload-source` (`application/pdf` ≤ 100 MB → `extractTextFromPdfBuffer` → `ingestPdfBinaryUpload` → `embedTexts`), JSON `POST /api/workspace/create-goal` (`synthesizeAndCreateGoal` → `gemini-2.5-pro` + `sanitizeDependencyEdges`), JSON `POST /api/workspace/discover-sources` (`discoverPrimarySourcesWithTavily` → `classifyUrlTrustTier` → `embedTexts`), or `POST /api/workspace/turn` (`rankSourceChunksHybrid` → `gemini-2.5-flash`/`pro`).
@@ -399,28 +399,28 @@ X12_rpc_checks: { isSecurityDefiner: true, hasAuthUidCheck: false, hasSetSearchP
 
 ### Coverage
 - **Read fully (`16 of 16` files under `src/`, `100%` line coverage):**
-  1. [schema.sql](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/schema.sql#L1-L334) (`1–334 of 334`)
-  2. [store.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/store.ts#L1-L174) (`1–174 of 174`)
-  3. [seed-git-goal.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/seed-git-goal.ts#L1-L522) (`1–522 of 522`)
-  4. [provider.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/lib/llm/provider.ts#L1-L291) (`1–291 of 291`)
-  5. [gemini-provider.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/lib/llm/gemini-provider.ts#L1-L361) (`1–361 of 361`)
-  6. [competency.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/competency.ts#L1-L579) (`1–579 of 579`)
-  7. [syllabus-router.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/syllabus-router.ts#L1-L573) (`1–573 of 573`)
-  8. [socratic-tutor.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/socratic-tutor.ts#L1-L496) (`1–496 of 496`)
-  9. [goal-orchestrator.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/goal-orchestrator.ts#L1-L621) (`1–621 of 621`)
-  10. [source-pipeline.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/source-pipeline.ts#L1-L389) (`1–389 of 389`)
-  11. [workspace-service.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/workspace-service.ts#L1-L1086) (`1–1086 of 1086`)
-  12. [app-server.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/app-server.ts#L1-L168) (`1–168 of 168`)
-  13. [workspace-renderer.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/ui/workspace-renderer.ts#L1-L1491) (`1–1491 of 1491`)
-  14. [route.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/api/workspace/[action]/route.ts#L1-L226) (`1–226 of 226`)
-  15. [page-controller.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/workspace/[goalId]/page-controller.ts#L1-L37) (`1–37 of 37`)
-  16. [page.tsx](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/workspace/[goalId]/page.tsx#L1-L25) (`1–25 of 25`)
-- **Additional project files read completely:** [package.json](file:///c:/Users/jjudg/.gemini/projects/learningtool/package.json#L1-L13), [.gitignore](file:///c:/Users/jjudg/.gemini/projects/learningtool/.gitignore#L1-L23), [.env.example](file:///c:/Users/jjudg/.gemini/projects/learningtool/.env.example#L1-L16), [backlog.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/backlog.md#L1-L10), [learningtool_handoff.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/docs/learningtool_handoff.md#L1-L36), [learningtool_artifacts_index.md](file:///c:/Users/jjudg/.gemini/projects/learningtool/docs/learningtool_artifacts_index.md#L1-L46), [export_supabase_migration.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/scripts/export_supabase_migration.ts#L1-L273).
+  1. [schema.sql](../src/db/schema.sql#L1-L334) (`1–334 of 334`)
+  2. [store.ts](../src/db/store.ts#L1-L174) (`1–174 of 174`)
+  3. [seed-git-goal.ts](../src/db/seed-git-goal.ts#L1-L522) (`1–522 of 522`)
+  4. [provider.ts](../src/lib/llm/provider.ts#L1-L291) (`1–291 of 291`)
+  5. [gemini-provider.ts](../src/lib/llm/gemini-provider.ts#L1-L361) (`1–361 of 361`)
+  6. [competency.ts](../src/engine/competency.ts#L1-L579) (`1–579 of 579`)
+  7. [syllabus-router.ts](../src/engine/syllabus-router.ts#L1-L573) (`1–573 of 573`)
+  8. [socratic-tutor.ts](../src/engine/socratic-tutor.ts#L1-L496) (`1–496 of 496`)
+  9. [goal-orchestrator.ts](../src/engine/goal-orchestrator.ts#L1-L621) (`1–621 of 621`)
+  10. [source-pipeline.ts](../src/engine/source-pipeline.ts#L1-L389) (`1–389 of 389`)
+  11. [workspace-service.ts](../src/server/workspace-service.ts#L1-L1086) (`1–1086 of 1086`)
+  12. [app-server.ts](../src/server/app-server.ts#L1-L168) (`1–168 of 168`)
+  13. [workspace-renderer.ts](../src/ui/workspace-renderer.ts#L1-L1491) (`1–1491 of 1491`)
+  14. [route.ts](../src/app/api/workspace/[action]/route.ts#L1-L226) (`1–226 of 226`)
+  15. [page-controller.ts](../src/app/workspace/[goalId]/page-controller.ts#L1-L37) (`1–37 of 37`)
+  16. [page.tsx](../src/app/workspace/[goalId]/page.tsx#L1-L25) (`1–25 of 25`)
+- **Additional project files read completely:** [package.json](../package.json#L1-L13), [.gitignore](../.gitignore#L1-L23), [.env.example](../.env.example#L1-L16), [backlog.md](archive/backlog.md#L1-L10), [learningtool_handoff.md](learningtool_handoff.md#L1-L36), [learningtool_artifacts_index.md](archive/learningtool_artifacts_index.md#L1-L46), [export_supabase_migration.ts](../scripts/export_supabase_migration.ts#L1-L273).
 - **Skimmed / Skipped:** None (`0` files skimmed or skipped).
 - **Component & Data-Flow Map (Pass 1):**
-  - **Entry Points:** Standalone Node 24 HTTP server ([app-server.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/app-server.ts)) and Next.js App Router dynamic routes ([page.tsx](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/workspace/[goalId]/page.tsx), [page-controller.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/workspace/[goalId]/page-controller.ts), [route.ts](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/app/api/workspace/[action]/route.ts)).
-  - **Application Facade:** [WorkspaceService](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/server/workspace-service.ts) coordinates [LearningStore](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/db/store.ts), [CompetencyEngine](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/competency.ts), [SyllabusRouter](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/syllabus-router.ts), [SocraticTutorEngine](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/socratic-tutor.ts), [GoalOrchestrator](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/goal-orchestrator.ts), [SourceAcquisitionPipeline](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/engine/source-pipeline.ts), and [GeminiLLMProvider](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/lib/llm/gemini-provider.ts) / [DeterministicRubricProvider](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/lib/llm/provider.ts).
-  - **Data Flow:** HTTP `Request` → `handleWorkspaceHttpRequest` → `resolveWorkspacePage` (GET) or `dispatchWorkspaceAction` (POST) → `WorkspaceService` → domain engines + `LearningStore` (`node:sqlite` `DatabaseSync` backed by `data/learningtool.db` or `:memory:`) → JSON `Response` or SSR HTML via [renderWorkspaceHtml](file:///c:/Users/jjudg/.gemini/projects/learningtool/src/ui/workspace-renderer.ts).
+  - **Entry Points:** Standalone Node 24 HTTP server ([app-server.ts](../src/server/app-server.ts)) and Next.js App Router dynamic routes ([page.tsx](../src/app/workspace/[goalId]/page.tsx), [page-controller.ts](../src/app/workspace/[goalId]/page-controller.ts), [route.ts](../src/app/api/workspace/[action]/route.ts)).
+  - **Application Facade:** [WorkspaceService](../src/server/workspace-service.ts) coordinates [LearningStore](../src/db/store.ts), [CompetencyEngine](../src/engine/competency.ts), [SyllabusRouter](../src/engine/syllabus-router.ts), [SocraticTutorEngine](../src/engine/socratic-tutor.ts), [GoalOrchestrator](../src/engine/goal-orchestrator.ts), [SourceAcquisitionPipeline](../src/engine/source-pipeline.ts), and [GeminiLLMProvider](../src/lib/llm/gemini-provider.ts) / [DeterministicRubricProvider](../src/lib/llm/provider.ts).
+  - **Data Flow:** HTTP `Request` → `handleWorkspaceHttpRequest` → `resolveWorkspacePage` (GET) or `dispatchWorkspaceAction` (POST) → `WorkspaceService` → domain engines + `LearningStore` (`node:sqlite` `DatabaseSync` backed by `data/learningtool.db` or `:memory:`) → JSON `Response` or SSR HTML via [renderWorkspaceHtml](../src/ui/workspace-renderer.ts).
 - **Test Command & Summary Result:**
   - `npm test` → `ℹ tests 16, ℹ suites 4, ℹ pass 16, ℹ fail 0, ℹ duration_ms 713.6196` (exit code `0`).
 - **Parallel Subagent & Refutation Audit Trail:**
@@ -704,3 +704,4 @@ X12_rpc_checks: { isSecurityDefiner: true, hasAuthUidCheck: false, hasSetSearchP
 | 02 | 2026-11-02 | antigravity | R22 | Executed `/fix_code all` with Strict Skip-on-Ambiguity: fixed and committed 27 of 33 findings (`9/9 High, 13/18 Medium, 5/6 Low`) with 26 new unit tests in `tests/audit-fixes.test.ts` (`42/42` total tests passing) and marked 6 unmeasured/architectural findings `Skipped` |
 | 03 | 2026-11-30 | antigravity | R44 | Executed Slice 2A (`17cb588`) 4-lens read-only code audit (`/audit_code All`) across all 17 `src/` files + Supabase migration with independent Pass 3 refutation verification (`7a55dbd3-e5a8-4030-b5b9-6d7cdca5ce88`), adding 34 deduplicated findings (`11 High, 18 Medium, 5 Low` — `C13–C22`, `P9–P15`, `S10–S15`, `X8–X18`) |
 | 04 | 2026-11-30 | antigravity | R45 | Executed `/fix_code all` over Slice 2A findings: fixed and atomically committed 33 of 34 findings (`11/11 High, 17/18 Medium, 5/5 Low`) with 33 new verification tests in `tests/slice2a-audit-fixes.test.ts` (`81/81` total tests passing across 7 suites) and marked `S11` `Skipped` to preserve Slice 1B test/API contracts |
+| 05 | 2026-12-07 | antigravity | R51 | Replaced hardcoded `file:///c:/Users/jjudg/.gemini/projects/learningtool/...` coverage links with repo-portable relative links (`L7`) |
