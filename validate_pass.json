@@ -1,8 +1,5 @@
 {
   "project_prefix": "learningtool",
   "repo_type": "code",
-  "smoke_test": "node --test \"tests/*.test.ts\"",
-  "allowed_root_files": [
-    ".git"
-  ]
+  "smoke_test": "node --test \"tests/*.test.ts\""
 }
