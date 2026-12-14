@@ -1,6 +1,23 @@
 # learningtool
 
-Adaptive, evidence-grounded learning platform implementing the **v2.3 Adaptive Learning Platform Specification** (`Slice 1A` Seeded Core Engine & 3-Pane Workspace UI, `Slice 1B` Dynamic Goal Interview, Source Acquisition Pipeline, Reader Selection Popovers & Voice Modality Equivalence, and `Slice 1C` Live Gemini Structured-Output Provider & Supabase PostgreSQL/`pgvector` Migration Bundle).
+[![CI](https://github.com/jjudge1901/learningtool/actions/workflows/ci.yml/badge.svg)](https://github.com/jjudge1901/learningtool/actions/workflows/ci.yml)
+![Node.js >= 24](https://img.shields.io/badge/node-%3E%3D24.0.0-brightgreen)
+![Zero Runtime Dependencies](https://img.shields.io/badge/dependencies-0-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+Adaptive, evidence-grounded learning platform implementing the **v2.3 Adaptive Learning Platform Specification** (`Slice 1A` Seeded Core Engine & 3-Pane Workspace UI, `Slice 1B` Dynamic Goal Interview, Source Acquisition Pipeline, Reader Selection Popovers & Voice Modality Equivalence, `Slice 1C` Live Gemini Structured-Output Provider & Supabase PostgreSQL/`pgvector` Migration Bundle, and `Slice 2A` Arbitrary-Topic Curriculum Synthesis, Streaming Binary PDF Upload, Hybrid Semantic/Lexical Retrieval & Multi-User Isolation).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["3-Pane SSR Workspace UI\n(src/ui/workspace-renderer.ts)"] --> HTTP["HTTP / App Router Layer\n(src/server/app-server.ts)"]
+    HTTP --> Auth["Auth & Multi-User Isolation\n(local_uat | supabase_jwt)"]
+    Auth --> WS["WorkspaceService\n(src/server/workspace-service.ts)"]
+    WS --> Eng["Domain Engines\nCompetency · SyllabusRouter\nSocraticTutor · GoalOrchestrator\nSourcePipeline"]
+    Eng --> LLM["LLMProvider Abstraction\nGemini 2.5 Pro/Flash + Embeddings\nor Deterministic Fallback"]
+    Eng --> DB["LearningStore (ACID SAVEPOINTs)\nNode 24 node:sqlite (WAL)\n+ Supabase PostgreSQL/pgvector Export"]
+```
 
 ---
 
@@ -37,12 +54,14 @@ Adaptive, evidence-grounded learning platform implementing the **v2.3 Adaptive L
 npm test
 ```
 
-Runs all **42 automated tests across 5 suites**:
+Runs all **81 automated tests across 7 suites**:
 1. `tests/phase0-regression.test.ts` — All 32 Phase 0 benchmark assertions (`A1–A17`, `B1–B9`, `C1–C6`) and V1 kill-criteria checks.
 2. `tests/slice1a2-workspace-ui.test.ts` — 3-Pane Workspace SSR HTML rendering and end-to-end HTTP API synchronization.
 3. `tests/slice1b-ingestion-and-voice.test.ts` — Dynamic Goal Creation Interview, SHA-256 source pipeline, Tier 3 approval gating, `§25` reader popovers, and `§15B` voice transcript equivalence.
 4. `tests/slice1c-gemini-and-supabase.test.ts` — `GeminiLLMProvider` structured-output schemas, `x-goog-api-key` header transport, offline fallback, persistent SQLite storage, and Supabase SQL export verification.
-5. `tests/audit-fixes.test.ts` — 26 regression and security tests verifying all `R22` `/fix_code all` audit remediations (`C1–C12`, `P1`, `P4–P6`, `P8`, `S3–S4`, `S9`, `X1–X7`).
+5. `tests/audit-fixes.test.ts` — 26 regression and security tests verifying `Slice 1` 4-lens audit remediations (`C1–C12`, `P1`, `P4–P6`, `P8`, `S3–S4`, `S9`, `X1–X7`).
+6. `tests/slice2a-live-synthesis-and-uat.test.ts` — Arbitrary-topic and source-grounded curriculum synthesis, raw binary `/FlateDecode` PDF streaming upload, Tavily discovery + hybrid retrieval, SQLite `WAL` mode, and `local_uat` / `supabase_jwt` multi-user isolation.
+7. `tests/slice2a-audit-fixes.test.ts` — 33 regression and security tests verifying `Slice 2A` 4-lens audit remediations (`C13–C22`, `P9–P15`, `S10–S15`, `X8–X18`).
 
 ### 2. Start the Local 3-Pane Workspace Server
 
@@ -107,25 +126,33 @@ GEMINI_API_KEY=your_api_key_here
 
 ```text
 learningtool/
+├── .github/workflows/ci.yml           # Node 24 test suite + Phase 0 validation + Gitleaks scan
 ├── data/
 │   ├── phase0_git_fixtures.json       # 32 Phase 0 benchmark assertions & Tier 1-4 Git stimulus fixtures
 │   └── supabase_migration_v1.sql      # Generated PostgreSQL + pgvector + RLS + stored procedure bundle
 ├── docs/
-│   ├── learningtool_artifacts_index.md
-│   ├── learningtool_handoff.md
-│   ├── learningtool_design_plan.md
+│   ├── learningtool_spec.md           # Canonical project specification (Slices 1A–2A)
+│   ├── learningtool_design_plan.md    # Architecture proposal & Slice 2B plan
+│   ├── learningtool_tasks.md          # Living engineering ticket board
+│   ├── learningtool_handoff.md        # Continuity state & locked engineering decisions
 │   ├── learningtool_phase0-benchmark_review.md
 │   ├── learningtool_phase0-stimulus_tests.md
 │   └── learningtool_all-audit_review.md
 ├── scripts/
 │   ├── export_supabase_migration.ts   # SQLite-to-Supabase PostgreSQL migration generator
-│   └── learningtool_scripts_index.md
+│   └── validate_phase0.py             # Phase 0 fixture integrity validator
 ├── src/
 │   ├── app/                           # Next.js App Router entry points (page.tsx & API route handler)
 │   ├── db/                            # Relational schema.sql, nested SAVEPOINT store.ts & Git seed loader
 │   ├── engine/                        # CompetencyEngine, SyllabusRouter, SocraticTutorEngine, GoalOrchestrator, SourceAcquisitionPipeline
 │   ├── lib/llm/                       # LLMProvider interface, DeterministicRubricProvider & GeminiLLMProvider
-│   ├── server/                        # WorkspaceService & standalone Node HTTP server (app-server.ts)
-│   └── ui/                            # 3-Pane Workspace SSR renderer & escaped client-side controller
-└── tests/                             # 5 automated Node test suites (42 tests)
+│   ├── server/                        # Auth (local_uat / supabase_jwt), WorkspaceService & standalone Node HTTP server
+│   └── ui/                            # Daylight/Dark 3-Pane Workspace SSR renderer & escaped client controller
+└── tests/                             # 7 automated Node test suites (81 tests)
 ```
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

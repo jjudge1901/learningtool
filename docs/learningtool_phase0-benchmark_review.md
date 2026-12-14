@@ -12,7 +12,7 @@ r_id:    R3
 
 # Phase 0 — Gemini Notebook Behavioral Benchmark
 
-**Spec Reference:** [adaptive_learning_platform_handoff_spec_v2.3.md](file:///C:/Users/jjudg/Documents/Codex/2026-09-19/referenced-chatgpt-conversation-this-is-an/outputs/adaptive_learning_platform_handoff_spec_v2.3.md), §45A / §45A.1 / §45A.2  
+**Spec Reference:** `adaptive_learning_platform_handoff_spec_v2.3.md`, §45A / §45A.1 / §45A.2 (external specification outside repo)  
 **Stimulus Pack & V1 Test Spec:** [learningtool_phase0-stimulus_tests.md](learningtool_phase0-stimulus_tests.md)  
 **Machine-Readable Fixture:** [phase0_git_fixtures.json](../data/phase0_git_fixtures.json)  
 **Status:** Complete — All 32 evaluation items (`A1–A17`, `B1–B9`, `C1–C6`) classified across observations `0.1–0.48` with explicit boundary labels (`N4`, `N7`) and §44–44.2 decision traceability  
@@ -676,7 +676,7 @@ Record any behaviors required by our spec that are completely absent and not cov
 
 ### Proposed Spec Changes & Design Constraints for Owner Review (§45 Gate)
 
-Phase 0 confirms that **no existing requirement in [adaptive_learning_platform_handoff_spec_v2.3.md](file:///C:/Users/jjudg/Documents/Codex/2026-09-19/referenced-chatgpt-conversation-this-is-an/outputs/adaptive_learning_platform_handoff_spec_v2.3.md) should be weakened or removed**. Instead, the 48 empirical observations expose six concrete refinements to fold into the specification and the §38/§45 Architecture & Implementation Proposal:
+Phase 0 confirms that **no existing requirement in `adaptive_learning_platform_handoff_spec_v2.3.md` should be weakened or removed**. Instead, the 48 empirical observations expose six concrete refinements to fold into the specification and the §38/§45 Architecture & Implementation Proposal:
 
 | # | Proposed change / design constraint | Source test | Rationale |
 |---|---|---|---|

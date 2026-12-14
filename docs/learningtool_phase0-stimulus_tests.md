@@ -12,7 +12,7 @@ r_id:    R3
 
 # Phase 0 Stimulus Pack & V1 Behavioral Test Specification
 
-**Spec Reference:** [adaptive_learning_platform_handoff_spec_v2.3.md](file:///C:/Users/jjudg/Documents/Codex/2026-09-19/referenced-chatgpt-conversation-this-is-an/outputs/adaptive_learning_platform_handoff_spec_v2.3.md) (§18–29, §38–38.2, §44–45A.2)  
+**Spec Reference:** `adaptive_learning_platform_handoff_spec_v2.3.md` (§18–29, §38–38.2, §44–45A.2; external specification outside repo)  
 **Machine-Readable Fixture:** [phase0_git_fixtures.json](../data/phase0_git_fixtures.json)  
 **Companion Report:** [learningtool_phase0-benchmark_review.md](learningtool_phase0-benchmark_review.md)
 

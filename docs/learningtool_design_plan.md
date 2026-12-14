@@ -12,7 +12,7 @@ r_id:    R51
 
 # Adaptive Learning Platform (`learningtool`) — Architecture & Implementation Proposal (`/kickoff_eng_review`)
 
-**Spec Reference:** [adaptive_learning_platform_handoff_spec_v2.3.md](file:///C:/Users/jjudg/Documents/Codex/2026-09-19/referenced-chatgpt-conversation-this-is-an/outputs/adaptive_learning_platform_handoff_spec_v2.3.md) (§1–46.1)  
+**Spec Reference:** `adaptive_learning_platform_handoff_spec_v2.3.md` (§1–46.1; external specification outside repo)  
 **Phase 0 Benchmark Input:** [learningtool_phase0-benchmark_review.md](learningtool_phase0-benchmark_review.md) (`32/32` items, observations `0.1–0.48`)  
 **V1 Behavioral Test Suite:** [phase0_git_fixtures.json](../data/phase0_git_fixtures.json) & [learningtool_phase0-stimulus_tests.md](learningtool_phase0-stimulus_tests.md)  
 **Independent Critic Transcripts:** [conversation 77247738-fe01-4426-a70f-511a4fb0008e](conversation://77247738-fe01-4426-a70f-511a4fb0008e) (`Slice 1`), [conversation b733f9c5-a16c-41d9-8046-a4dd09353f10](conversation://b733f9c5-a16c-41d9-8046-a4dd09353f10) (`Slice 2`)
